@@ -1,4 +1,4 @@
-use crate::config::AppConfig;
+use crate::config;
 use gpui_kit::*;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, Root, button::Button};
@@ -71,9 +71,9 @@ impl Render for ThemeSwitcher {
                                     cx.refresh_windows();
 
                                     // save config
-                                    let mut config = AppConfig::load();
+                                    let mut config = config::load();
                                     config.theme = theme_name.to_string();
-                                    let _ = config.save();
+                                    config::save(&config);
                                 }
                             },
                         )

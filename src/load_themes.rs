@@ -1,4 +1,4 @@
-use crate::config::AppConfig;
+use crate::config;
 use gpui_kit::{App, SharedString};
 use gpui_kit::component::{Theme, ThemeRegistry};
 
@@ -27,7 +27,7 @@ pub const EMBEDDED_THEMES: &[&str] = &[
 ];
 
 pub fn init(cx: &mut App) {
-    let config = AppConfig::load();
+    let config = config::load();
     let theme_name = SharedString::from(config.theme.clone());
 
     let registry = ThemeRegistry::global_mut(cx);

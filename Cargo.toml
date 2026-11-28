@@ -1,3 +1,7 @@
+[workspace]
+members = ["crates/popmax-core"]
+resolver = "2"
+
 [package]
 name = "PopMax"
 version = "0.1.0"
@@ -7,6 +11,7 @@ edition = "2024"
 embed-resource = "2"
 
 [dependencies]
+popmax-core = { path = "crates/popmax-core" }
 gpui-kit = "0.7.1"
 anyhow = "1.0"
 walkdir = "2"

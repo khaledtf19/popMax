@@ -108,37 +108,14 @@ impl LauncherList {
     }
 
     pub fn select_next(&mut self) {
-        let visible_len = self.visible_len();
-        if visible_len == 0 {
-            self.selected_index = None;
-            return;
-        }
-        let next = match self.selected_index {
-            Some(ix) if ix + 1 < visible_len => ix + 1,
-            Some(_) => 0,
-            None => 0,
-        };
-
-        self.selected_index = Some(next);
+        self.selected_index =
+            popmax_core::selection::next_index(self.selected_index, self.visible_len());
         self.scroll_to_selected();
     }
 
     pub fn select_prev(&mut self) {
-        let visible_len = self.visible_len();
-        if visible_len == 0 {
-            self.selected_index = None;
-            return;
-        }
-
-        let last = visible_len.saturating_sub(1);
-
-        let prev = match self.selected_index {
-            Some(0) => last,
-            Some(ix) => ix - 1,
-            None => last,
-        };
-
-        self.selected_index = Some(prev);
+        self.selected_index =
+            popmax_core::selection::previous_index(self.selected_index, self.visible_len());
         self.scroll_to_selected();
     }
 

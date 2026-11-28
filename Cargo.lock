@@ -13,6 +13,7 @@ dependencies = [
  "image",
  "lnk",
  "nucleo",
+ "popmax-core",
  "rayon",
  "serde",
  "serde_json",
@@ -5091,6 +5092,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "50596ddc09eb5ad5f75cacd40209568e66df71baf86e1499a0e99c4cff12a5a6"
 dependencies = [
  "arrayvec",
+]
+
+[[package]]
+name = "popmax-core"
+version = "0.1.0"
+dependencies = [
+ "nucleo",
+ "serde",
+ "serde_json",
+ "urlencoding",
 ]
 
 [[package]]
