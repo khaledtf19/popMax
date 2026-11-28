@@ -1,20 +1,17 @@
 ---
-const favorites = [
-  { name: 'Claude Code', shortcut: 'Ctrl+1', icon: '/demo/claude-code.png' },
-  { name: 'ChatGPT', shortcut: 'Ctrl+2', icon: '/demo/chatgpt.png' },
-  { name: 'Zed', shortcut: 'Ctrl+3', icon: '/demo/zed.png' },
-  { name: 'Zen', shortcut: 'Ctrl+4', icon: '/demo/zen.png' },
-];
-
 const apps = [
-  { name: 'Claude Code', icon: '/demo/claude-code.png', pinned: true },
-  { name: 'ChatGPT', icon: '/demo/chatgpt.png' },
+  { name: 'Claude Code', icon: '/demo/claude-code.png', favorite: true },
+  { name: 'ChatGPT', icon: '/demo/chatgpt.png', favorite: true },
   { name: 'Discord', icon: '/demo/discord.png' },
   { name: 'Google Chrome', icon: '/demo/chrome.png' },
   { name: 'Obsidian', icon: '/demo/obsidian.png' },
-  { name: 'Zed', icon: '/demo/zed.png' },
-  { name: 'Zen', icon: '/demo/zen.png' },
+  { name: 'Zed', icon: '/demo/zed.png', favorite: true },
+  { name: 'Zen', icon: '/demo/zen.png', favorite: true },
 ];
+
+const favorites = apps
+  .filter((app) => app.favorite)
+  .map((app, i) => ({ ...app, shortcut: `Ctrl+${i + 1}` }));
 ---
 
 <div class="demo-shell" data-demo>
@@ -76,6 +73,7 @@ const apps = [
   const scaleEl = document.querySelector('[data-demo-scale]');
   const input = document.getElementById('demo-search');
   const results = document.getElementById('demo-results');
+  const favoritesEl = document.querySelector('.favorites');
   const empty = document.getElementById('demo-empty');
   const scopeAttr = shell
     .getAttributeNames()
@@ -83,7 +81,9 @@ const apps = [
 
   const scopeDynamic = () => {
     if (!scopeAttr) return;
-    results.querySelectorAll('*').forEach((el) => el.setAttribute(scopeAttr, ''));
+    shell
+      .querySelectorAll('.results *, .favorites *')
+      .forEach((el) => el.setAttribute(scopeAttr, ''));
   };
 
   const star =
@@ -94,6 +94,40 @@ const apps = [
   let visible = apps;
   let launchTimer;
 
+  function renderFavorites() {
+    const pinned = apps.filter((app) => app.favorite).slice(0, 6);
+    favoritesEl.innerHTML = pinned
+      .map(
+        (app, i) => `
+        <button class="favorite" type="button" data-favorite="${app.name}" aria-label="Open ${app.name}">
+          <span class="fav-close" aria-hidden="true">×</span>
+          <img src="${app.icon}" alt="" width="32" height="32" />
+          <span class="fav-name">${app.name}</span>
+          <span class="fav-key">Ctrl+${i + 1}</span>
+        </button>`
+      )
+      .join('');
+
+    favoritesEl.querySelectorAll('[data-favorite]').forEach((button) => {
+      button.addEventListener('click', () => {
+        input.value = button.dataset.favorite.split(' ')[0];
+        filter();
+        input.focus();
+      });
+    });
+
+    scopeDynamic();
+  }
+
+  function toggleFavorite(name) {
+    const app = apps.find((item) => item.name === name);
+    if (!app) return;
+    if (!app.favorite && apps.filter((item) => item.favorite).length >= 6) return;
+    app.favorite = !app.favorite;
+    render();
+    renderFavorites();
+  }
+
   function render() {
     results.innerHTML = visible
       .map(
@@ -101,7 +135,9 @@ const apps = [
         <div class="row${i === selected ? ' selected' : ''}" data-idx="${i}" role="option" aria-selected="${i === selected}">
           <img src="${app.icon}" alt="" width="32" height="32" />
           <span class="row-name">${app.name}</span>
-          <span class="row-star${app.pinned ? ' pinned' : ''}">${app.pinned ? starFilled : star}</span>
+          <button class="row-star${app.favorite ? ' pinned' : ''}" type="button" data-star="${app.name}"
+            aria-label="${app.favorite ? 'Remove' : 'Add'} ${app.name} ${app.favorite ? 'from' : 'to'} favorites"
+            aria-pressed="${app.favorite}">${app.favorite ? starFilled : star}</button>
         </div>`
       )
       .join('');
@@ -120,12 +156,20 @@ const apps = [
     results.hidden = visible.length === 0;
 
     results.querySelectorAll('.row').forEach((row) => {
-      row.addEventListener('click', () => {
+      row.addEventListener('click', (event) => {
+        if (event.target.closest('[data-star]')) return;
         selected = Number(row.dataset.idx);
         input.focus();
         render();
       });
       row.addEventListener('dblclick', () => launch());
+    });
+
+    results.querySelectorAll('[data-star]').forEach((button) => {
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        toggleFavorite(button.dataset.star);
+      });
     });
   }
 
@@ -170,14 +214,6 @@ const apps = [
     }
   });
 
-  shell.querySelectorAll('[data-favorite]').forEach((button) => {
-    button.addEventListener('click', () => {
-      input.value = button.dataset.favorite.split(' ')[0];
-      filter();
-      input.focus();
-    });
-  });
-
   function resize() {
     const scale = shell.clientWidth / 616;
     scaleEl.style.transform = `scale(${scale})`;
@@ -185,6 +221,7 @@ const apps = [
 
   new ResizeObserver(resize).observe(shell);
   render();
+  renderFavorites();
   resize();
 </script>
 
@@ -387,7 +424,6 @@ const apps = [
 
   .row[data-idx='0'] {
     background: #1a1b26;
-    box-shadow: inset 0 0 0 1px #292e42;
   }
 
   .row[data-idx='1'] {
@@ -395,8 +431,14 @@ const apps = [
   }
 
   .row.selected {
-    background: #1a1b26;
-    box-shadow: inset 0 0 0 1px #292e42;
+    background: #202641;
+    box-shadow:
+      inset 0 0 0 1px #7aa2f7,
+      inset 3px 0 0 #7aa2f7;
+  }
+
+  .row.selected .row-name {
+    color: #ffffff;
   }
 
   .row img {
@@ -416,15 +458,29 @@ const apps = [
   .row-star {
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     margin-left: auto;
-    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
     color: #b3bce4;
+    cursor: pointer;
+  }
+
+  .row-star:hover {
+    background: #7aa2f722;
+    color: #e0af68;
   }
 
   .row-star.pinned {
     color: #e0af68;
+  }
+
+  .row-star.pinned:hover {
+    background: #e0af6822;
+    color: #f0c98a;
   }
 
   .row-star svg {

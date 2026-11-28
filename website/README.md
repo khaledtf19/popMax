@@ -52,5 +52,6 @@ website/
 - **Interactive demo** — `src/components/LauncherDemo.astro` recreates the
   launcher in HTML/CSS/JS with the real Tokyo Night colors and app icons from
   `public/demo/`. Typing filters the list; arrows, Enter and Escape work, and
-  the results scroll when there are more apps than fit. Claude Code is pinned.
+  the results scroll when there are more apps than fit. Click a star to add or
+  remove any app from the favorites row (up to six); starred apps are highlighted.
   The static screenshot is kept as a no-JavaScript fallback and for OG metadata.
