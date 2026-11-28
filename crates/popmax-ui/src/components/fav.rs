@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use crate::platform;
 use gpui_kit::component::{
     ActiveTheme, IconName, Sizable,
@@ -59,18 +57,19 @@ impl Render for Fav {
                 .iter()
                 .enumerate()
                 .map(|(ix, item)| {
-                    let icon = if let Some(path) = &item.icon_path {
-                        img(path.clone())
-                    } else {
-                        let placeholder = platform()
-                            .asset_path("icons/placeHolderIcon.svg")
-                            .filter(|p| p.exists())
-                            .unwrap_or_else(|| {
-                                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                                    .join("src/icons/placeHolderIcon.svg")
-                            });
-                        img(placeholder)
-                    };
+                    let icon = item
+                        .icon_path
+                        .as_ref()
+                        .filter(|path| path.exists())
+                        .map(|path| img(path.clone()).size_8().into_any_element())
+                        .unwrap_or_else(|| {
+                            div()
+                                .w(px(28.))
+                                .h(px(28.))
+                                .rounded_md()
+                                .bg(cx.theme().accent)
+                                .into_any_element()
+                        });
 
                     let item_clone = item.clone();
                     let remove_id = item_clone.id.clone();
@@ -105,7 +104,7 @@ impl Render for Fav {
                                 platform().hide_window();
                             }
                         }))
-                        .child(icon.size_8())
+                        .child(icon)
                         .child(
                             h_flex().absolute().top_0().right_0().child(
                                 Button::new(format!("remove-fav-{}", ix))

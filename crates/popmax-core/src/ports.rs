@@ -47,18 +47,11 @@ pub trait StartupService {
 
 /// All capabilities the UI needs from its host platform.
 pub trait Platform:
-    AppSource + AppLauncher + SettingsStore + AssetLocator + TrayService + StartupService + Send + Sync
+    AppSource + AppLauncher + SettingsStore + AssetLocator + TrayService + StartupService
 {
 }
 
 impl<T> Platform for T where
-    T: AppSource
-        + AppLauncher
-        + SettingsStore
-        + AssetLocator
-        + TrayService
-        + StartupService
-        + Send
-        + Sync
+    T: AppSource + AppLauncher + SettingsStore + AssetLocator + TrayService + StartupService
 {
 }

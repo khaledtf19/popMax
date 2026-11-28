@@ -3,6 +3,8 @@ members = [
     "crates/popmax-core",
     "crates/popmax-platform-windows",
     "crates/popmax-ui",
+    "crates/popmax-platform-web",
+    "crates/popmax-web",
 ]
 resolver = "2"
 

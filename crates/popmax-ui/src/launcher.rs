@@ -48,6 +48,20 @@ impl LauncherState {
         cx: &mut Context<Self>,
         hotkey_rx: crossbeam_channel::Receiver<HotkeyEvent>,
     ) -> Self {
+        Self::build(window, cx, Some(hotkey_rx))
+    }
+
+    /// Web entry point: the browser has no global hotkey to listen for.
+    #[cfg(target_family = "wasm")]
+    pub fn new_web(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::build(window, cx, None)
+    }
+
+    fn build(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        hotkey_rx: Option<crossbeam_channel::Receiver<HotkeyEvent>>,
+    ) -> Self {
         let input = cx.new(|cx| {
             let input = InputState::new(window, cx).placeholder("Search...");
 
@@ -159,7 +173,9 @@ impl LauncherState {
         cx.subscribe_in::<LauncherList, ToggleFavoriteEvent>(&list, window, toggle_fav)
             .detach();
 
-        handle_hotkey(window, cx, hotkey_rx);
+        if let Some(hotkey_rx) = hotkey_rx {
+            handle_hotkey(window, cx, hotkey_rx);
+        }
 
         handle_focuse_loss(window, cx, &input);
 

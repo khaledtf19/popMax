@@ -9,7 +9,7 @@ pub mod load_themes;
 
 mod consts;
 
-use std::sync::OnceLock;
+use std::cell::Cell;
 
 use crossbeam_channel::Receiver;
 use gpui_kit::component::Root;
@@ -20,15 +20,17 @@ use launcher::{
     Cancel, Confirm, FocusSearch, LauncherState, SelectNext, SelectPrev, ToggleFavorite,
 };
 
-static PLATFORM: OnceLock<&'static dyn Platform> = OnceLock::new();
+thread_local! {
+    static PLATFORM: Cell<Option<&'static dyn Platform>> = const { Cell::new(None) };
+}
 
 /// Install the platform implementation. Called once by the application shell.
 pub fn init_platform(platform: &'static dyn Platform) {
-    let _ = PLATFORM.set(platform);
+    PLATFORM.set(Some(platform));
 }
 
 pub fn platform() -> &'static dyn Platform {
-    *PLATFORM
+    PLATFORM
         .get()
         .expect("popmax-ui: platform has not been initialised")
 }
@@ -41,7 +43,10 @@ pub fn init(cx: &mut App) {
 
 /// Build and run the GPUI application with the launcher window.
 pub fn run(hotkey_rx: Receiver<HotkeyEvent>) {
+    #[cfg(not(target_family = "wasm"))]
     let app = gpui_kit::platform::application().with_assets(gpui_kit::assets::Assets);
+    #[cfg(target_family = "wasm")]
+    let app = gpui_kit::platform::application().with_assets(gpui_kit::assets::Assets::new(""));
 
     app.run(move |cx| {
         init(cx);

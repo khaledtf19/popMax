@@ -5091,6 +5091,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "popmax-platform-web"
+version = "0.1.0"
+dependencies = [
+ "popmax-core",
+ "web-sys",
+]
+
+[[package]]
 name = "popmax-platform-windows"
 version = "0.1.0"
 dependencies = [
@@ -5116,6 +5124,18 @@ dependencies = [
  "crossbeam-channel",
  "gpui-kit",
  "popmax-core",
+]
+
+[[package]]
+name = "popmax-web"
+version = "0.1.0"
+dependencies = [
+ "console_error_panic_hook",
+ "gpui-kit",
+ "popmax-core",
+ "popmax-platform-web",
+ "popmax-ui",
+ "wasm-bindgen",
 ]
 
 [[package]]

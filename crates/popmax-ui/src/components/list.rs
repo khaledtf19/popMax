@@ -7,7 +7,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, IconName, VirtualListScrollHandle, h_flex, v_virtual_list};
 use gpui_kit::img;
-use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::prelude::*;
 use gpui_kit::*;
 use popmax_core::{Item, Kind};
 
@@ -172,18 +172,19 @@ impl Render for LauncherList {
                         let item = view.visible_item(ix)?;
                         let item_index = view.visible_item_index(ix);
 
-                        let icon = if let Some(path) = &item.icon_path {
-                            img(path.clone())
-                        } else {
-                            let placeholder = platform()
-                                .asset_path("icons/placeHolderIcon.svg")
-                                .filter(|p| p.exists())
-                                .unwrap_or_else(|| {
-                                    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                                        .join("src/icons/placeHolderIcon.svg")
-                                });
-                            img(placeholder)
-                        };
+                        let icon = item
+                            .icon_path
+                            .as_ref()
+                            .filter(|path| path.exists())
+                            .map(|path| img(path.clone()).into_any_element())
+                            .unwrap_or_else(|| {
+                                div()
+                                    .w(px(28.))
+                                    .h(px(28.))
+                                    .rounded_md()
+                                    .bg(cx.theme().accent)
+                                    .into_any_element()
+                            });
 
                         Some(
                             h_flex()

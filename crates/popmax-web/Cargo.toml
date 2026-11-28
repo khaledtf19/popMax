@@ -1,0 +1,15 @@
+[package]
+name = "popmax-web"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+popmax-core = { path = "../popmax-core" }
+popmax-platform-web = { path = "../popmax-platform-web" }
+popmax-ui = { path = "../popmax-ui" }
+console_error_panic_hook = "0.1"
+gpui-kit = "0.7.1"
+wasm-bindgen = "0.2.121"
