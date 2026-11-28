@@ -1,7 +1,6 @@
-use crate::platform::platform;
+use crate::platform;
 use gpui_kit::component::{Theme, ThemeRegistry};
 use gpui_kit::{App, SharedString};
-use popmax_core::ports::SettingsStore;
 
 pub const EMBEDDED_THEMES: &[&str] = &[
     include_str!("themes/adventure.json"),

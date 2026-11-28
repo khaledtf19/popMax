@@ -1,5 +1,9 @@
 [workspace]
-members = ["crates/popmax-core", "crates/popmax-platform-windows"]
+members = [
+    "crates/popmax-core",
+    "crates/popmax-platform-windows",
+    "crates/popmax-ui",
+]
 resolver = "2"
 
 [package]
@@ -13,5 +17,4 @@ embed-resource = "2"
 [dependencies]
 popmax-core = { path = "crates/popmax-core" }
 popmax-platform-windows = { path = "crates/popmax-platform-windows" }
-gpui-kit = "0.7.1"
-crossbeam-channel = "0.5"
+popmax-ui = { path = "crates/popmax-ui" }

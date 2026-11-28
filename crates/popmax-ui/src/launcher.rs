@@ -3,8 +3,7 @@ use std::time::Duration;
 
 use crate::components::list::ToggleFavoriteEvent;
 use crate::components::{fav::Fav, list::LauncherList};
-use crate::platform::platform;
-use crate::types::{Item, Kind};
+use crate::platform;
 use gpui_kit::component::{
     ActiveTheme, Icon, IconName,
     input::{Input, InputEvent, InputState},
@@ -13,7 +12,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use popmax_core::HotkeyEvent;
-use popmax_core::ports::{AppLauncher, AppSource};
+use popmax_core::{Item, Kind};
 
 pub struct LauncherState {
     input: Entity<InputState>,
@@ -179,14 +178,14 @@ impl LauncherState {
         self.list.read(cx).items.get(ix).cloned()
     }
 
-    fn select_next(&mut self, _: &SelectNext, window: &mut Window, cx: &mut Context<Self>) {
+    fn select_next(&mut self, _: &SelectNext, _window: &mut Window, cx: &mut Context<Self>) {
         self.list.update(cx, |list, cx| {
             list.select_next();
             cx.notify();
         });
     }
 
-    fn select_prev(&mut self, _: &SelectPrev, window: &mut Window, cx: &mut Context<Self>) {
+    fn select_prev(&mut self, _: &SelectPrev, _window: &mut Window, cx: &mut Context<Self>) {
         self.list.update(cx, |list, cx| {
             list.select_prev();
             cx.notify();
@@ -211,8 +210,8 @@ impl LauncherState {
         let Some(ix) = list.selected_index else {
             // No item selected — check if the input is a bang shortcut
             let input = self.input.read(cx).value();
-            if let Some((bang, query)) = crate::bangs::parse_bang(&input) {
-                let url = crate::bangs::search_url(bang, query);
+            if let Some((bang, query)) = popmax_core::bangs::parse_bang(&input) {
+                let url = popmax_core::bangs::search_url(bang, query);
                 if let Err(err) = platform().open_url(&url) {
                     eprintln!("Failed to open URL: {}", err);
                 }
@@ -241,7 +240,12 @@ impl LauncherState {
         hide_app(self, window, cx);
     }
 
-    fn toggle_favorite(&mut self, _: &ToggleFavorite, window: &mut Window, cx: &mut Context<Self>) {
+    fn toggle_favorite(
+        &mut self,
+        _: &ToggleFavorite,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(selected_index) = self.list.read(cx).selected_index else {
             return;
         };

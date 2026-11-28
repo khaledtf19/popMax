@@ -1,9 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{
-    platform::platform,
-    types::{Item, Kind},
-};
+use crate::platform;
 use gpui_kit::component::{
     ActiveTheme, IconName, Sizable,
     button::{Button, ButtonVariants},
@@ -12,7 +9,7 @@ use gpui_kit::component::{
     label::Label,
 };
 use gpui_kit::*;
-use popmax_core::ports::{AppLauncher, AssetLocator, SettingsStore};
+use popmax_core::{Item, Kind};
 
 pub struct Fav {
     pub favorites: Vec<Item>,

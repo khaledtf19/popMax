@@ -1,8 +1,7 @@
-use crate::platform::platform;
+use crate::platform;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, Root, button::Button};
 use gpui_kit::*;
-use popmax_core::ports::SettingsStore;
 
 pub struct ThemeSwitcher {
     themes: Vec<SharedString>,

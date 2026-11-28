@@ -2,15 +2,14 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use crate::components::search::SearchEngine;
-use crate::platform::platform;
-use crate::types::{Item, Kind};
+use crate::platform;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, IconName, VirtualListScrollHandle, h_flex, v_virtual_list};
 use gpui_kit::img;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use popmax_core::ports::{AppLauncher, AssetLocator};
+use popmax_core::{Item, Kind};
 
 pub struct ToggleFavoriteEvent(pub usize);
 
@@ -56,8 +55,8 @@ impl LauncherList {
     }
 
     pub fn update_filtered(&mut self, input: &str, cx: &mut Context<Self>) {
-        if let Some((bang, bang_query)) = crate::bangs::parse_bang(input) {
-            let url = crate::bangs::search_url(bang, bang_query);
+        if let Some((bang, bang_query)) = popmax_core::bangs::parse_bang(input) {
+            let url = popmax_core::bangs::search_url(bang, bang_query);
             self.is_bang = true;
             self.bang_item = Some(Item {
                 id: url,

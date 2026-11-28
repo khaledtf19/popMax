@@ -44,3 +44,21 @@ pub trait StartupService {
     fn is_enabled(&self) -> bool;
     fn toggle(&self) -> Option<bool>;
 }
+
+/// All capabilities the UI needs from its host platform.
+pub trait Platform:
+    AppSource + AppLauncher + SettingsStore + AssetLocator + TrayService + StartupService + Send + Sync
+{
+}
+
+impl<T> Platform for T where
+    T: AppSource
+        + AppLauncher
+        + SettingsStore
+        + AssetLocator
+        + TrayService
+        + StartupService
+        + Send
+        + Sync
+{
+}

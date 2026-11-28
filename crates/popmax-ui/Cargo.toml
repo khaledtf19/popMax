@@ -1,0 +1,9 @@
+[package]
+name = "popmax-ui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+popmax-core = { path = "../popmax-core" }
+crossbeam-channel = "0.5"
+gpui-kit = "0.7.1"
