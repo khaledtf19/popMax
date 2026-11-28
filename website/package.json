@@ -1,0 +1,17 @@
+{
+  "name": "popmax-website",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "packageManager": "pnpm@12.11.2",
+  "dependencies": {
+    "astro": "^5.0.0"
+  }
+}

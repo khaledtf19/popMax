@@ -1,0 +1,523 @@
+---
+const apps = [
+  { name: 'Claude Code', icon: '/demo/claude-code.png', favorite: true },
+  { name: 'ChatGPT', icon: '/demo/chatgpt.png', favorite: true },
+  { name: 'Discord', icon: '/demo/discord.png' },
+  { name: 'Google Chrome', icon: '/demo/chrome.png' },
+  { name: 'Obsidian', icon: '/demo/obsidian.png' },
+  { name: 'Zed', icon: '/demo/zed.png', favorite: true },
+  { name: 'Zen', icon: '/demo/zen.png', favorite: true },
+];
+
+const favorites = apps
+  .filter((app) => app.favorite)
+  .map((app, i) => ({ ...app, shortcut: `Ctrl+${i + 1}` }));
+---
+
+<div class="demo-shell" data-demo>
+  <div class="demo-scale" data-demo-scale>
+    <div class="launcher" role="application" aria-label="Interactive PopMax launcher demo">
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20.5 20.5-3.6-3.6"></path>
+        </svg>
+        <input
+          id="demo-search"
+          type="text"
+          placeholder="Search..."
+          aria-label="Search apps"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+        <span class="search-hint">Ctrl+K</span>
+        <button class="gear" type="button" aria-label="Settings" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
+
+      <div class="favorites" aria-label="Pinned favorites">
+        {favorites.map((app) => (
+          <button class="favorite" type="button" data-favorite={app.name}>
+            <span class="fav-close" aria-hidden="true">×</span>
+            <img src={app.icon} alt="" width="32" height="32" />
+            <span class="fav-name">{app.name}</span>
+            <span class="fav-key">{app.shortcut}</span>
+          </button>
+        ))}
+      </div>
+
+      <div class="results" id="demo-results" aria-label="Search results"></div>
+
+      <div class="empty" id="demo-empty" hidden>No matching apps</div>
+    </div>
+  </div>
+
+  <noscript>
+    <img
+      class="noscript-shot"
+      src="/popmax-screenshot.png"
+      width="616"
+      height="508"
+      alt="PopMax launcher showing a search box, pinned favorites, and a filtered app list."
+    />
+  </noscript>
+</div>
+
+<script define:vars={{ favorites, apps }}>
+  const shell = document.querySelector('[data-demo]');
+  const scaleEl = document.querySelector('[data-demo-scale]');
+  const input = document.getElementById('demo-search');
+  const results = document.getElementById('demo-results');
+  const favoritesEl = document.querySelector('.favorites');
+  const empty = document.getElementById('demo-empty');
+  const scopeAttr = shell
+    .getAttributeNames()
+    .find((name) => name.startsWith('data-astro-cid-'));
+
+  const scopeDynamic = () => {
+    if (!scopeAttr) return;
+    shell
+      .querySelectorAll('.results *, .favorites *')
+      .forEach((el) => el.setAttribute(scopeAttr, ''));
+  };
+
+  const star =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z"/></svg>';
+  const starFilled = star.replace('<svg ', '<svg fill="currentColor" ');
+
+  let selected = 0;
+  let visible = apps;
+  let launchTimer;
+
+  function renderFavorites() {
+    const pinned = apps.filter((app) => app.favorite).slice(0, 6);
+    favoritesEl.innerHTML = pinned
+      .map(
+        (app, i) => `
+        <button class="favorite" type="button" data-favorite="${app.name}" aria-label="Open ${app.name}">
+          <span class="fav-close" aria-hidden="true">×</span>
+          <img src="${app.icon}" alt="" width="32" height="32" />
+          <span class="fav-name">${app.name}</span>
+          <span class="fav-key">Ctrl+${i + 1}</span>
+        </button>`
+      )
+      .join('');
+
+    favoritesEl.querySelectorAll('[data-favorite]').forEach((button) => {
+      button.addEventListener('click', () => {
+        input.value = button.dataset.favorite.split(' ')[0];
+        filter();
+        input.focus();
+      });
+    });
+
+    scopeDynamic();
+  }
+
+  function toggleFavorite(name) {
+    const app = apps.find((item) => item.name === name);
+    if (!app) return;
+    if (!app.favorite && apps.filter((item) => item.favorite).length >= 6) return;
+    app.favorite = !app.favorite;
+    render();
+    renderFavorites();
+  }
+
+  function render() {
+    results.innerHTML = visible
+      .map(
+        (app, i) => `
+        <div class="row${i === selected ? ' selected' : ''}" data-idx="${i}" role="option" aria-selected="${i === selected}">
+          <img src="${app.icon}" alt="" width="32" height="32" />
+          <span class="row-name">${app.name}</span>
+          <button class="row-star${app.favorite ? ' pinned' : ''}" type="button" data-star="${app.name}"
+            aria-label="${app.favorite ? 'Remove' : 'Add'} ${app.name} ${app.favorite ? 'from' : 'to'} favorites"
+            aria-pressed="${app.favorite}">${app.favorite ? starFilled : star}</button>
+        </div>`
+      )
+      .join('');
+
+    scopeDynamic();
+    const active = results.querySelector('.row.selected');
+    if (active) {
+      const top = active.offsetTop;
+      const bottom = top + active.offsetHeight;
+      if (top < results.scrollTop) results.scrollTop = top;
+      else if (bottom > results.scrollTop + results.clientHeight) {
+        results.scrollTop = bottom - results.clientHeight;
+      }
+    }
+    empty.hidden = visible.length > 0;
+    results.hidden = visible.length === 0;
+
+    results.querySelectorAll('.row').forEach((row) => {
+      row.addEventListener('click', (event) => {
+        if (event.target.closest('[data-star]')) return;
+        selected = Number(row.dataset.idx);
+        input.focus();
+        render();
+      });
+      row.addEventListener('dblclick', () => launch());
+    });
+
+    results.querySelectorAll('[data-star]').forEach((button) => {
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        toggleFavorite(button.dataset.star);
+      });
+    });
+  }
+
+  function launch() {
+    const row = results.querySelector('.row.selected');
+    if (!row) return;
+    const name = row.querySelector('.row-name');
+    if (!name || launchTimer) return;
+    const original = name.textContent;
+    name.textContent = 'Opening ' + original + '…';
+    launchTimer = setTimeout(() => {
+      name.textContent = original;
+      launchTimer = undefined;
+    }, 900);
+  }
+
+  function filter() {
+    const query = input.value.trim().toLowerCase();
+    visible = query
+      ? apps.filter((app) => app.name.toLowerCase().includes(query))
+      : apps;
+    if (selected >= visible.length) selected = Math.max(0, visible.length - 1);
+    render();
+  }
+
+  input.addEventListener('input', filter);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (visible.length) selected = (selected + 1) % visible.length;
+      render();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (visible.length) selected = (selected - 1 + visible.length) % visible.length;
+      render();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      launch();
+    } else if (event.key === 'Escape') {
+      input.value = '';
+      filter();
+    }
+  });
+
+  function resize() {
+    const scale = shell.clientWidth / 616;
+    scaleEl.style.transform = `scale(${scale})`;
+  }
+
+  new ResizeObserver(resize).observe(shell);
+  render();
+  renderFavorites();
+  resize();
+</script>
+
+<style>
+  .demo-shell {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 616 / 508;
+    overflow: hidden;
+  }
+
+  .demo-scale {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 616px;
+    height: 508px;
+    transform-origin: top left;
+  }
+
+  .launcher {
+    position: absolute;
+    inset: 8px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #1a1b26;
+    color: #c0caf5;
+    font-family: Inter, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.25;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .search {
+    position: absolute;
+    top: 0;
+    left: 5px;
+    display: flex;
+    align-items: center;
+    width: 546px;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid #7aa2f7;
+    border-radius: 6px;
+    background: #1e212e;
+  }
+
+  .search svg {
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+    fill: none;
+    stroke: #7aa2f7;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .search input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #c0caf5;
+    font: inherit;
+    font-size: 13px;
+    caret-color: #7aa2f7;
+  }
+
+  .search input::placeholder {
+    color: #565f89;
+  }
+
+  .search-hint {
+    margin-left: auto;
+    padding-left: 12px;
+    color: #565f89;
+    font-size: 11px;
+  }
+
+  .gear {
+    position: absolute;
+    top: 3px;
+    left: 562px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #8087a6;
+    cursor: default;
+  }
+
+  .gear svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  .favorites {
+    position: absolute;
+    top: 42px;
+    left: 8px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .favorite {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 92px;
+    height: 86px;
+    padding: 10px 6px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: #292e42;
+    color: #c0caf5;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .favorite:hover {
+    background: #2d3349;
+  }
+
+  .fav-close {
+    position: absolute;
+    top: 4px;
+    right: 7px;
+    color: #8087a6;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .favorite img {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 7px;
+  }
+
+  .fav-name {
+    width: 100%;
+    overflow: hidden;
+    font-size: 12px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fav-key {
+    margin-top: 2px;
+    color: #565f89;
+    font-size: 10px;
+  }
+
+  .results {
+    position: absolute;
+    top: 144px;
+    right: 8px;
+    left: 8px;
+    bottom: 8px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: 6px;
+    scrollbar-color: #414868 transparent;
+    scrollbar-width: thin;
+  }
+
+  .results::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .results::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .results::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: #414868;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    height: 48px;
+    margin-bottom: 8px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: #292e42;
+    cursor: pointer;
+  }
+
+  .row[data-idx='0'] {
+    background: #1a1b26;
+  }
+
+  .row[data-idx='1'] {
+    background: #212434;
+  }
+
+  .row.selected {
+    background: #202641;
+    box-shadow:
+      inset 0 0 0 1px #7aa2f7,
+      inset 3px 0 0 #7aa2f7;
+  }
+
+  .row.selected .row-name {
+    color: #ffffff;
+  }
+
+  .row img {
+    width: 32px;
+    height: 32px;
+    margin-right: 14px;
+    flex-shrink: 0;
+  }
+
+  .row-name {
+    overflow: hidden;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .row-star {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #b3bce4;
+    cursor: pointer;
+  }
+
+  .row-star:hover {
+    background: #7aa2f722;
+    color: #e0af68;
+  }
+
+  .row-star.pinned {
+    color: #e0af68;
+  }
+
+  .row-star.pinned:hover {
+    background: #e0af6822;
+    color: #f0c98a;
+  }
+
+  .row-star svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+  }
+
+  .row-star.pinned svg {
+    fill: currentColor;
+  }
+
+  .empty {
+    position: absolute;
+    top: 170px;
+    left: 0;
+    right: 0;
+    color: #565f89;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .noscript-shot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .favorite,
+    .row {
+      transition: background-color 0.12s ease;
+    }
+  }
+</style>
