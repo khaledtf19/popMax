@@ -1,0 +1,380 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+
+const repo = 'https://github.com/khaledtf19/popMax';
+const releases = `${repo}/releases/latest`;
+
+const features = [
+  {
+    icon: 'search',
+    title: 'Fuzzy search that keeps up',
+    body: 'Type a few letters and PopMax filters your Start Menu instantly. Matching runs on a Rust-native engine, so the list never lags behind your fingers.',
+  },
+  {
+    icon: 'zap',
+    title: 'Bang shortcuts',
+    body: 'Prefix a query with a bang and PopMax turns it into a web search. <code>!g rust async</code> goes to Google, <code>!y</code> to YouTube, <code>!gh</code> to GitHub — nine shortcuts, zero setup.',
+  },
+  {
+    icon: 'star',
+    title: 'Favorites on speed dial',
+    body: 'Pin up to six apps and launch them with <code>Ctrl+1</code> through <code>Ctrl+6</code>. The ones you open every day stay one key away, even before you search.',
+  },
+  {
+    icon: 'palette',
+    title: '21 built-in themes',
+    body: 'From Tokyo Night to Catppuccin and Gruvbox. Switch the whole launcher’s look from inside the app, and your choice persists between sessions.',
+  },
+  {
+    icon: 'keyboard',
+    title: 'Always one keystroke away',
+    body: '<code>Alt+Space</code> summons PopMax from anywhere. When you’re done it slips back into the system tray and waits, quiet and out of the way.',
+  },
+  {
+    icon: 'cpu',
+    title: 'Native speed, small footprint',
+    body: 'Built in Rust with GPUI, the same toolkit behind Zed. Start Menu scans are cached and icons are extracted in parallel, so startup stays instant.',
+  },
+];
+
+const bangs = [
+  { prefix: '!g', name: 'Google' },
+  { prefix: '!y', name: 'YouTube' },
+  { prefix: '!w', name: 'Wikipedia' },
+  { prefix: '!gh', name: 'GitHub' },
+  { prefix: '!r', name: 'Reddit' },
+  { prefix: '!a', name: 'Amazon' },
+  { prefix: '!s', name: 'Stack Overflow' },
+  { prefix: '!m', name: 'MDN' },
+  { prefix: '!x', name: 'X / Twitter' },
+];
+
+const shortcuts = [
+  { keys: ['Alt', 'Space'], action: 'Toggle the launcher' },
+  { keys: ['Type'], action: 'Filter apps as you type' },
+  { keys: ['↑', '↓'], action: 'Move through results' },
+  { keys: ['Enter'], action: 'Launch the selected item' },
+  { keys: ['Ctrl', 'D'], action: 'Pin or unpin a favorite' },
+  { keys: ['Ctrl', '1–6'], action: 'Launch a pinned favorite' },
+  { keys: ['Ctrl', 'K'], action: 'Jump back to search' },
+  { keys: ['Esc'], action: 'Hide the window' },
+];
+---
+
+<Layout
+  title="PopMax — Launch anything, instantly"
+  description="A fast, keyboard-first Windows application launcher built with Rust and GPUI. Search your Start Menu, use bang shortcuts, and pin favorites."
+>
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/" aria-label="PopMax home">
+        <span class="brand-mark"><Icon name="zap" size={19} /></span>
+        <span>PopMax</span>
+        <span class="brand-version">v0.1</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#bangs">Bangs</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="#install">Install</a>
+        <a class="nav-cta" href={repo} target="_blank" rel="noreferrer">
+          <Icon name="github" size={17} />
+          GitHub
+        </a>
+      </nav>
+
+      <button class="nav-toggle" id="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
+        <Icon name="command" size={20} />
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-badge">
+            <span class="dot"></span>
+            <span><strong>Free &amp; open source</strong> · for Windows</span>
+          </div>
+
+          <h1>
+            <span class="line">Launch anything,</span>
+            <span class="line gradient-text">instantly.</span>
+          </h1>
+
+          <p class="lead">
+            PopMax is a fast, keyboard-first launcher for Windows. Search your Start
+            Menu, fire off web searches with bangs, and pin your favorites — all from a
+            sleek popup that’s one keystroke away.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href={releases} target="_blank" rel="noreferrer">
+              <Icon name="download" size={18} />
+              Download for Windows
+            </a>
+            <a class="btn btn-secondary" href={repo} target="_blank" rel="noreferrer">
+              <Icon name="github" size={18} />
+              Star on GitHub
+            </a>
+          </div>
+
+          <div class="hero-meta">
+            <span><Icon name="check" size={15} /> MIT licensed</span>
+            <span><Icon name="check" size={15} /> Windows 10 &amp; 11</span>
+            <span><Icon name="check" size={15} /> No account needed</span>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <figure class="shot">
+            <img
+              src="/popmax-screenshot.png"
+              width="600"
+              height="492"
+              alt="PopMax launcher showing a search box, pinned favorites, and a filtered list of Windows apps."
+              loading="eager"
+            />
+            <figcaption class="shot-hint">
+              <span class="kbd">Alt</span>
+              <span class="kbd wide">Space</span>
+              <span>opens it anywhere</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Feature strip -->
+    <div class="strip">
+      <div class="container strip-inner">
+        <span class="item"><Icon name="search" size={16} /> Fuzzy search</span>
+        <span class="item"><Icon name="zap" size={16} /> Bang shortcuts</span>
+        <span class="item"><Icon name="star" size={16} /> Six favorites</span>
+        <span class="item"><Icon name="palette" size={16} /> 21 themes</span>
+        <span class="item"><Icon name="keyboard" size={16} /> Alt+Space hotkey</span>
+        <span class="item"><Icon name="tray" size={16} /> Lives in the tray</span>
+      </div>
+    </div>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Why PopMax</span>
+          <h2>Everything you need, nothing you don’t</h2>
+          <p class="lead">
+            A launcher should get out of your way. PopMax stays small, starts fast, and
+            puts the apps you use most at your fingertips.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          {features.map((feature) => (
+            <article class="feature">
+              <div class="feature-icon"><Icon name={feature.icon} size={22} /></div>
+              <h3>{feature.title}</h3>
+              <p set:html={feature.body} />
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Bangs -->
+    <section class="section" id="bangs">
+      <div class="container">
+        <div class="section-head left">
+          <span class="eyebrow">Bang shortcuts</span>
+          <h2>Search the web without leaving the keyboard</h2>
+          <p class="lead">
+            Start with a bang, add a space, then type. PopMax turns it into a ready-to-launch
+            search — press <kbd class="kbd">Enter</kbd> and your browser takes over.
+          </p>
+        </div>
+
+        <div class="bangs-grid">
+          <div class="bang-list">
+            {bangs.map((bang) => (
+              <div class="bang">
+                <span class="kbd">{bang.prefix}</span>
+                <span>{bang.name}</span>
+              </div>
+            ))}
+          </div>
+
+          <div class="terminal" aria-hidden="true">
+            <div class="terminal-bar">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="title">popmax — bang search</span>
+            </div>
+            <div class="terminal-body">
+              <div class="term-line">
+                <span class="prompt">›</span>
+                <span class="typed">!g rust async await</span>
+              </div>
+              <div class="term-arrow">↓</div>
+              <div class="term-result">
+                <span class="zap"><Icon name="zap" size={17} /></span>
+                <span>Search Google for: rust async await</span>
+                <span class="pin"><Icon name="star" size={15} /></span>
+              </div>
+              <div class="term-url">
+                google.com/search?q=rust%20async%20await
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shortcuts -->
+    <section class="section" id="shortcuts">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Keyboard first</span>
+          <h2>Every action is a keystroke</h2>
+          <p class="lead">No mouse required. Here’s the whole map.</p>
+        </div>
+
+        <div class="keys">
+          {shortcuts.map((row) => (
+            <div class="key-row">
+              <span class="key-combo">
+                {row.keys.map((key) => (
+                  <kbd class="kbd">{key}</kbd>
+                ))}
+              </span>
+              <span class="action">{row.action}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Install -->
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Get started</span>
+          <h2>Up and running in under a minute</h2>
+          <p class="lead">
+            Grab the installer, or build it yourself if you’d rather. Either way, you’re
+            one <kbd class="kbd">Alt+Space</kbd> away.
+          </p>
+        </div>
+
+        <div class="install-grid">
+          <article class="card card-highlight">
+            <span class="card-badge">Recommended</span>
+            <h3>Windows installer</h3>
+            <p>
+              Per-user install with no UAC prompt. Adds a desktop shortcut and starts
+              quietly in the system tray.
+            </p>
+            <a class="btn btn-primary" href={releases} target="_blank" rel="noreferrer">
+              <Icon name="download" size={18} />
+              Download PopMax-Setup.exe
+            </a>
+            <div class="card-note">
+              <Icon name="check" size={15} />
+              Windows 10 &amp; 11 · 64-bit
+            </div>
+          </article>
+
+          <article class="card">
+            <h3>Build from source</h3>
+            <p>
+              You’ll need a recent Rust toolchain. The first build fetches GPUI from Git,
+              so give it a few minutes.
+            </p>
+            <pre class="code-block"><code><span class="cmd">git</span> <span class="arg">clone</span> https://github.com/khaledtf19/popMax.git
+<span class="cmd">cd</span> popMax
+<span class="cmd">cargo</span> <span class="arg">run</span> --release</code></pre>
+            <div class="card-note">
+              <Icon name="check" size={15} />
+              MIT licensed · contributions welcome
+            </div>
+          </article>
+        </div>
+
+        <div class="tech">
+          <span class="pill">Rust</span>
+          <span class="pill">GPUI</span>
+          <span class="pill">gpui-component</span>
+          <span class="pill">Windows API</span>
+          <span class="pill">rayon</span>
+          <span class="pill">Inno Setup</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/">
+            <span class="brand-mark"><Icon name="zap" size={19} /></span>
+            <span>PopMax</span>
+          </a>
+          <p>
+            A fast, keyboard-first launcher for Windows. Built with Rust and GPUI, and
+            released under the MIT license.
+          </p>
+        </div>
+
+        <div class="footer-cols">
+          <div class="footer-col">
+            <h4>Product</h4>
+            <a href="#features">Features</a>
+            <a href="#bangs">Bang shortcuts</a>
+            <a href="#shortcuts">Keyboard shortcuts</a>
+            <a href="#install">Install</a>
+          </div>
+          <div class="footer-col">
+            <h4>Project</h4>
+            <a href={repo} target="_blank" rel="noreferrer">GitHub</a>
+            <a href={releases} target="_blank" rel="noreferrer">Releases</a>
+            <a href={`${repo}/issues`} target="_blank" rel="noreferrer">Issues</a>
+            <a href={`${repo}/blob/main/LICENSE`} target="_blank" rel="noreferrer">License</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© {new Date().getFullYear()} PopMax · MIT License</span>
+        <span class="made">Made with Rust &amp; GPUI</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const nav = document.getElementById('nav');
+    const toggle = document.getElementById('nav-toggle');
+
+    const onScroll = () => {
+      if (!nav) return;
+      nav.classList.toggle('scrolled', window.scrollY > 8);
+    };
+
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    toggle?.addEventListener('click', () => {
+      const open = nav?.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', String(Boolean(open)));
+    });
+
+    nav?.querySelectorAll('.nav-links a').forEach((link) => {
+      link.addEventListener('click', () => {
+        nav.classList.remove('open');
+        toggle?.setAttribute('aria-expanded', 'false');
+      });
+    });
+  </script>
+</Layout>

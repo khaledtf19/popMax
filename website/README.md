@@ -1,0 +1,48 @@
+# PopMax website
+
+The landing page for [PopMax](../README.md), built with [Astro](https://astro.build).
+
+## Commands
+
+Run these from the `website/` directory:
+
+```bash
+pnpm install     # install dependencies
+pnpm dev         # start the dev server at http://localhost:4321
+pnpm build       # build the static site into dist/
+pnpm preview     # preview the production build
+```
+
+The project uses pnpm. `pnpm-workspace.yaml` approves the `esbuild` and `sharp`
+build scripts, so no extra setup is needed after cloning.
+
+## Structure
+
+```
+website/
+├── public/
+│   ├── favicon.ico              # app icon
+│   └── popmax-screenshot.png    # real screenshot used in the hero
+├── src/
+│   ├── components/
+│   │   └── Icon.astro           # inline SVG icon set
+│   ├── layouts/
+│   │   └── Layout.astro         # document head, fonts, metadata
+│   ├── pages/
+│   │   └── index.astro          # the landing page
+│   └── styles/
+│       └── global.css           # design tokens and all page styles
+├── astro.config.mjs
+├── pnpm-lock.yaml
+├── pnpm-workspace.yaml
+└── preview.png                  # screenshot of the finished page
+```
+
+## Editing
+
+- **Copy and links** live in the frontmatter of `src/pages/index.astro`
+  (`repo`, `releases`, `features`, `bangs`, `shortcuts`).
+- **Colors and spacing** are CSS custom properties at the top of
+  `src/styles/global.css`. The palette mirrors the app's Tokyo Night theme.
+- **Screenshot** — replace `public/popmax-screenshot.png` with a fresh capture.
+  The hero expects roughly a 6:5 aspect ratio.
