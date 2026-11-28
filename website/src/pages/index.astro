@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
+import LauncherDemo from '../components/LauncherDemo.astro';
 
 const repo = 'https://github.com/khaledtf19/popMax';
 const releases = `${repo}/releases/latest`;
@@ -124,17 +125,11 @@ const shortcuts = [
 
           <figure class="shot">
             <div class="shot-frame">
-              <img
-                src="/popmax-screenshot.png"
-                width="616"
-                height="508"
-                alt="PopMax launcher showing a search box, pinned favorites, and a filtered list of Windows apps."
-                loading="eager"
-              />
+              <LauncherDemo />
             </div>
             <figcaption>
               <span>PopMax 0.1 · Windows</span>
-              <span>Alt + Space</span>
+              <span>Try typing to search</span>
             </figcaption>
           </figure>
         </div>

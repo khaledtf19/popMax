@@ -21,12 +21,15 @@ build scripts, so no extra setup is needed after cloning.
 ```
 website/
 ├── public/
+│   ├── demo/                    # real app icons used by the interactive demo
 │   ├── favicon.ico              # app icon
 │   ├── popmax-icon.png          # app icon used in the brand
-│   └── popmax-screenshot.png    # real screenshot used in the hero
+│   └── popmax-screenshot.png    # real screenshot, used as a no-JS fallback
 ├── src/
 │   ├── components/
-│   │   └── Icon.astro           # inline SVG icon set
+│   │   ├── Icon.astro           # inline SVG icon set
+│   │   └── LauncherDemo.astro   # HTML/CSS replica of the launcher
+
 │   ├── layouts/
 │   │   └── Layout.astro         # document head, fonts, metadata
 │   ├── pages/
@@ -46,5 +49,7 @@ website/
 - **Colors and spacing** are CSS custom properties at the top of
   `src/styles/global.css`. The palette is a warm paper-and-ink scheme with a
   single violet accent.
-- **Screenshot** — replace `public/popmax-screenshot.png` with a fresh capture.
-  The hero expects roughly a 6:5 aspect ratio.
+- **Interactive demo** — `src/components/LauncherDemo.astro` recreates the
+  launcher in HTML/CSS/JS with the real Tokyo Night colors and app icons from
+  `public/demo/`. Typing filters the list; arrows, Enter and Escape work.
+  The static screenshot is kept as a no-JavaScript fallback and for OG metadata.

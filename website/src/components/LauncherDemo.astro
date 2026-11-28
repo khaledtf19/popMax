@@ -1,0 +1,438 @@
+---
+const favorites = [
+  { name: 'Zed', shortcut: 'Ctrl+1', icon: '/demo/zed.png' },
+  { name: 'Zen', shortcut: 'Ctrl+2', icon: '/demo/zen.png' },
+  { name: 'Stremio version 5.0.23', shortcut: 'Ctrl+3', icon: '/demo/stremio.png' },
+  { name: 'OpenCode', shortcut: 'Ctrl+4', icon: '/demo/opencode.png' },
+];
+
+const apps = [
+  { name: 'Antigravity IDE', icon: '/demo/antigravity-ide.png' },
+  { name: 'Antigravity', icon: '/demo/antigravity.png' },
+  { name: 'Apidog', icon: '/demo/apidog.png' },
+  { name: 'Beekeeper Studio', icon: '/demo/beekeeper.png' },
+  { name: 'BitTorrent Web', icon: '/demo/bittorrent.png' },
+  { name: 'Cap', icon: '/demo/cap.png' },
+  { name: 'Zed', icon: '/demo/zed.png' },
+  { name: 'Zen', icon: '/demo/zen.png' },
+  { name: 'OpenCode', icon: '/demo/opencode.png' },
+  { name: 'Stremio', icon: '/demo/stremio.png' },
+];
+---
+
+<div class="demo-shell" data-demo>
+  <div class="demo-scale" data-demo-scale>
+    <div class="launcher" role="application" aria-label="Interactive PopMax launcher demo">
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20.5 20.5-3.6-3.6"></path>
+        </svg>
+        <input
+          id="demo-search"
+          type="text"
+          placeholder="Search..."
+          aria-label="Search apps"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+        <span class="search-hint">Ctrl+K</span>
+        <button class="gear" type="button" aria-label="Settings" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
+
+      <div class="favorites" aria-label="Pinned favorites">
+        {favorites.map((app) => (
+          <button class="favorite" type="button" data-favorite={app.name}>
+            <span class="fav-close" aria-hidden="true">×</span>
+            <img src={app.icon} alt="" width="32" height="32" />
+            <span class="fav-name">{app.name}</span>
+            <span class="fav-key">{app.shortcut}</span>
+          </button>
+        ))}
+      </div>
+
+      <div class="results" id="demo-results" aria-label="Search results"></div>
+
+      <div class="empty" id="demo-empty" hidden>No matching apps</div>
+    </div>
+  </div>
+
+  <noscript>
+    <img
+      class="noscript-shot"
+      src="/popmax-screenshot.png"
+      width="616"
+      height="508"
+      alt="PopMax launcher showing a search box, pinned favorites, and a filtered app list."
+    />
+  </noscript>
+</div>
+
+<script define:vars={{ favorites, apps }}>
+  const shell = document.querySelector('[data-demo]');
+  const scaleEl = document.querySelector('[data-demo-scale]');
+  const input = document.getElementById('demo-search');
+  const results = document.getElementById('demo-results');
+  const empty = document.getElementById('demo-empty');
+  const scopeAttr = shell
+    .getAttributeNames()
+    .find((name) => name.startsWith('data-astro-cid-'));
+
+  const scopeDynamic = () => {
+    if (!scopeAttr) return;
+    results.querySelectorAll('*').forEach((el) => el.setAttribute(scopeAttr, ''));
+  };
+
+  const star =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z"/></svg>';
+
+  let selected = 0;
+  let visible = apps;
+  let launchTimer;
+
+  function render() {
+    results.innerHTML = visible
+      .slice(0, 6)
+      .map(
+        (app, i) => `
+        <div class="row${i === selected ? ' selected' : ''}" data-idx="${i}" role="option" aria-selected="${i === selected}">
+          <img src="${app.icon}" alt="" width="32" height="32" />
+          <span class="row-name">${app.name}</span>
+          <span class="row-star">${star}</span>
+        </div>`
+      )
+      .join('');
+
+    scopeDynamic();
+    empty.hidden = visible.length > 0;
+    results.hidden = visible.length === 0;
+
+    results.querySelectorAll('.row').forEach((row) => {
+      row.addEventListener('click', () => {
+        selected = Number(row.dataset.idx);
+        input.focus();
+        render();
+      });
+      row.addEventListener('dblclick', () => launch());
+    });
+  }
+
+  function launch() {
+    const row = results.querySelector('.row.selected');
+    if (!row) return;
+    const name = row.querySelector('.row-name');
+    if (!name || launchTimer) return;
+    const original = name.textContent;
+    name.textContent = 'Opening ' + original + '…';
+    launchTimer = setTimeout(() => {
+      name.textContent = original;
+      launchTimer = undefined;
+    }, 900);
+  }
+
+  function filter() {
+    const query = input.value.trim().toLowerCase();
+    visible = query
+      ? apps.filter((app) => app.name.toLowerCase().includes(query))
+      : apps;
+    if (selected >= visible.length) selected = Math.max(0, visible.length - 1);
+    render();
+  }
+
+  input.addEventListener('input', filter);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (visible.length) selected = (selected + 1) % Math.min(visible.length, 6);
+      render();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (visible.length) {
+        const count = Math.min(visible.length, 6);
+        selected = (selected - 1 + count) % count;
+      }
+      render();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      launch();
+    } else if (event.key === 'Escape') {
+      input.value = '';
+      filter();
+    }
+  });
+
+  shell.querySelectorAll('[data-favorite]').forEach((button) => {
+    button.addEventListener('click', () => {
+      input.value = button.dataset.favorite.split(' ')[0];
+      filter();
+      input.focus();
+    });
+  });
+
+  function resize() {
+    const scale = shell.clientWidth / 616;
+    scaleEl.style.transform = `scale(${scale})`;
+  }
+
+  new ResizeObserver(resize).observe(shell);
+  render();
+  resize();
+</script>
+
+<style>
+  .demo-shell {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 616 / 508;
+    overflow: hidden;
+  }
+
+  .demo-scale {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 616px;
+    height: 508px;
+    transform-origin: top left;
+  }
+
+  .launcher {
+    position: absolute;
+    inset: 8px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #1a1b26;
+    color: #c0caf5;
+    font-family: Inter, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.25;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .search {
+    position: absolute;
+    top: 0;
+    left: 5px;
+    display: flex;
+    align-items: center;
+    width: 546px;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid #7aa2f7;
+    border-radius: 6px;
+    background: #1e212e;
+  }
+
+  .search svg {
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+    fill: none;
+    stroke: #7aa2f7;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .search input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #c0caf5;
+    font: inherit;
+    font-size: 13px;
+    caret-color: #7aa2f7;
+  }
+
+  .search input::placeholder {
+    color: #565f89;
+  }
+
+  .search-hint {
+    margin-left: auto;
+    padding-left: 12px;
+    color: #565f89;
+    font-size: 11px;
+  }
+
+  .gear {
+    position: absolute;
+    top: 3px;
+    left: 562px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #8087a6;
+    cursor: default;
+  }
+
+  .gear svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  .favorites {
+    position: absolute;
+    top: 42px;
+    left: 8px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .favorite {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 92px;
+    height: 86px;
+    padding: 10px 6px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: #292e42;
+    color: #c0caf5;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .favorite:hover {
+    background: #2d3349;
+  }
+
+  .fav-close {
+    position: absolute;
+    top: 4px;
+    right: 7px;
+    color: #8087a6;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .favorite img {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 7px;
+  }
+
+  .fav-name {
+    width: 100%;
+    overflow: hidden;
+    font-size: 12px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fav-key {
+    margin-top: 2px;
+    color: #565f89;
+    font-size: 10px;
+  }
+
+  .results {
+    position: absolute;
+    top: 144px;
+    right: 8px;
+    left: 8px;
+    bottom: 8px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    height: 48px;
+    margin-bottom: 8px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: #292e42;
+    cursor: pointer;
+  }
+
+  .row[data-idx='0'] {
+    background: #1a1b26;
+    box-shadow: inset 0 0 0 1px #292e42;
+  }
+
+  .row[data-idx='1'] {
+    background: #212434;
+  }
+
+  .row.selected {
+    background: #1a1b26;
+    box-shadow: inset 0 0 0 1px #292e42;
+  }
+
+  .row img {
+    width: 32px;
+    height: 32px;
+    margin-right: 14px;
+    flex-shrink: 0;
+  }
+
+  .row-name {
+    overflow: hidden;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .row-star {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-left: auto;
+    flex-shrink: 0;
+    color: #b3bce4;
+  }
+
+  .row-star svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+  }
+
+  .empty {
+    position: absolute;
+    top: 170px;
+    left: 0;
+    right: 0;
+    color: #565f89;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .noscript-shot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .favorite,
+    .row {
+      transition: background-color 0.12s ease;
+    }
+  }
+</style>
