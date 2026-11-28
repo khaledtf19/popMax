@@ -44,6 +44,7 @@ website/
 - **Copy and links** live in the frontmatter of `src/pages/index.astro`
   (`repo`, `releases`, `features`, `bangs`, `shortcuts`).
 - **Colors and spacing** are CSS custom properties at the top of
-  `src/styles/global.css`. The palette mirrors the app's Tokyo Night theme.
+  `src/styles/global.css`. The palette is a warm paper-and-ink scheme with a
+  single violet accent.
 - **Screenshot** — replace `public/popmax-screenshot.png` with a fresh capture.
   The hero expects roughly a 6:5 aspect ratio.
