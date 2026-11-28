@@ -3,28 +3,22 @@ use std::time::Duration;
 
 use crate::components::list::ToggleFavoriteEvent;
 use crate::components::{fav::Fav, list::LauncherList};
-use crate::consts;
-use crate::scanner::scan_apps_fast;
+use crate::platform::platform;
 use crate::types::{Item, Kind};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::*;
 use gpui_kit::component::{
     ActiveTheme, Icon, IconName,
     input::{Input, InputEvent, InputState},
     kbd,
 };
-use widestring::u16cstr;
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, SW_HIDE, SW_SHOW, SetForegroundWindow, ShowWindow,
-};
-use windows::core::PCWSTR;
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::*;
+use popmax_core::HotkeyEvent;
+use popmax_core::ports::{AppLauncher, AppSource};
 
 pub struct LauncherState {
     input: Entity<InputState>,
     list: Entity<LauncherList>,
     fav: Entity<Fav>,
-    hwnd: HWND,
     is_visible: bool,
     apps: Vec<Item>,
     themes: Vec<Item>,
@@ -53,7 +47,7 @@ impl LauncherState {
     pub fn new(
         window: &mut Window,
         cx: &mut Context<Self>,
-        hotkey_rx: crossbeam_channel::Receiver<crate::hotkey::HotkeyEvent>,
+        hotkey_rx: crossbeam_channel::Receiver<HotkeyEvent>,
     ) -> Self {
         let input = cx.new(|cx| {
             let input = InputState::new(window, cx).placeholder("Search...");
@@ -63,12 +57,10 @@ impl LauncherState {
             input
         });
 
-        let hwnd = unsafe { FindWindowW(None, PCWSTR(u16cstr!(consts::APP_NAME).as_ptr())) }
-            .expect("Failed to find PopMax window");
         let is_visible = true;
 
         // Phase 1 — fast: scan app names only, show list immediately with placeholder icons.
-        let scan_entries = Arc::new(scan_apps_fast());
+        let scan_entries = Arc::new(platform().scan());
         let mut apps: Vec<Item> = scan_entries
             .iter()
             .map(|e| Item {
@@ -104,7 +96,7 @@ impl LauncherState {
         cx.spawn_in(window, async move |this, cx| {
             let icons = cx
                 .background_executor()
-                .spawn(async move { crate::scanner::extract_icons_batch(&bg_entries) })
+                .spawn(async move { platform().extract_icons(&bg_entries) })
                 .await;
             this.update_in(cx, |this, _window, cx| {
                 for (id, icon_path) in &icons {
@@ -176,7 +168,6 @@ impl LauncherState {
             input,
             list,
             fav,
-            hwnd,
             is_visible,
             apps,
             themes,
@@ -206,13 +197,10 @@ impl LauncherState {
         let Some(command) = &item.running_command else {
             return false;
         };
-        match std::process::Command::new(&command.command)
-            .args(&command.args)
-            .spawn()
-        {
-            Ok(_) => true,
-            Err(e) => {
-                eprintln!("Failed to spawn command: {}", e);
+        match platform().launch(command) {
+            Ok(()) => true,
+            Err(err) => {
+                eprintln!("Failed to spawn command: {}", err);
                 false
             }
         }
@@ -225,7 +213,9 @@ impl LauncherState {
             let input = self.input.read(cx).value();
             if let Some((bang, query)) = crate::bangs::parse_bang(&input) {
                 let url = crate::bangs::search_url(bang, query);
-                let _ = webbrowser::open(&url);
+                if let Err(err) = platform().open_url(&url) {
+                    eprintln!("Failed to open URL: {}", err);
+                }
                 hide_app(self, window, cx);
             }
             return;
@@ -235,7 +225,9 @@ impl LauncherState {
         };
 
         if item.kind == Kind::Search {
-            let _ = webbrowser::open(&item.id);
+            if let Err(err) = platform().open_url(&item.id) {
+                eprintln!("Failed to open URL: {}", err);
+            }
             hide_app(self, window, cx);
             return;
         }
@@ -299,7 +291,7 @@ impl LauncherState {
 fn handle_hotkey(
     window: &mut Window,
     cx: &mut Context<'_, LauncherState>,
-    hotkey_rx: crossbeam_channel::Receiver<crate::hotkey::HotkeyEvent>,
+    hotkey_rx: crossbeam_channel::Receiver<HotkeyEvent>,
 ) {
     cx.spawn_in(window, async move |this, cx: &mut AsyncWindowContext| {
         loop {
@@ -308,10 +300,7 @@ fn handle_hotkey(
                     if this.is_visible {
                         hide_app(this, window, cx);
                     } else {
-                        unsafe {
-                            let _ = ShowWindow(this.hwnd, SW_SHOW);
-                            let _ = SetForegroundWindow(this.hwnd);
-                        }
+                        platform().show_window();
                         window.activate_window();
                         this.is_visible = true;
                         this.input.update(cx, |input, cx| {
@@ -342,9 +331,7 @@ fn handle_focuse_loss(
 }
 
 fn hide_app(this: &mut LauncherState, window: &mut Window, cx: &mut Context<'_, LauncherState>) {
-    unsafe {
-        let _ = ShowWindow(this.hwnd, SW_HIDE);
-    }
+    platform().hide_window();
     this.is_visible = false;
     this.input.update(cx, |input, cx| {
         input.set_value("", window, cx);
@@ -463,6 +450,3 @@ impl Render for LauncherState {
             )
     }
 }
-
-
-

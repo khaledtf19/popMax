@@ -1,7 +1,8 @@
-use crate::config;
-use gpui_kit::*;
+use crate::platform::platform;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, Root, button::Button};
+use gpui_kit::*;
+use popmax_core::ports::SettingsStore;
 
 pub struct ThemeSwitcher {
     themes: Vec<SharedString>,
@@ -71,9 +72,9 @@ impl Render for ThemeSwitcher {
                                     cx.refresh_windows();
 
                                     // save config
-                                    let mut config = config::load();
+                                    let mut config = platform().load_config();
                                     config.theme = theme_name.to_string();
-                                    config::save(&config);
+                                    platform().save_config(&config);
                                 }
                             },
                         )
@@ -118,5 +119,3 @@ pub fn open(cx: &mut App) {
     )
     .expect("Failed to open theme switcher window");
 }
-
-

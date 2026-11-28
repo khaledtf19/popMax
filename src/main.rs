@@ -1,34 +1,21 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use gpui_kit::*;
 use gpui_kit::component::Root;
-use widestring::u16cstr;
-use windows::{
-    Win32::{
-        Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE},
-        System::Threading::CreateMutexW,
-        UI::WindowsAndMessaging::{FindWindowW, SW_SHOW, SetForegroundWindow, ShowWindow},
-    },
-    core::PCWSTR,
-};
+use gpui_kit::*;
 
 use crate::launcher::{
     Cancel, Confirm, FocusSearch, LauncherState, SelectNext, SelectPrev, ToggleFavorite,
 };
+use crate::platform::{acquire_single_instance, platform, show_existing_instance};
+use popmax_core::ports::{StartupService, TrayService};
 
-mod autostart;
 mod bangs;
 pub mod components;
-pub mod config;
 pub mod consts;
-mod hotkey;
 mod launcher;
 mod load_themes;
-pub mod scanner;
-mod tray;
+mod platform;
 pub mod types;
-pub mod utils;
-pub mod windows_icons;
 
 const APP_TITLE: &str = consts::APP_NAME;
 
@@ -38,9 +25,9 @@ fn main() {
         return;
     };
 
-    let (hotkey_thread, hotkey_rx) = hotkey::start();
-    autostart::apply_startup_setting();
-    tray::start();
+    let (hotkey_thread, hotkey_rx) = crate::platform::hotkey::start();
+    platform().apply();
+    platform().start();
 
     let app = gpui_kit::platform::application().with_assets(gpui_kit::assets::Assets);
 
@@ -96,45 +83,3 @@ fn main() {
     });
     hotkey_thread.join().ok();
 }
-
-struct SingleInstance(HANDLE);
-
-impl Drop for SingleInstance {
-    fn drop(&mut self) {
-        unsafe {
-            let _ = CloseHandle(self.0);
-        }
-    }
-}
-
-fn acquire_single_instance() -> Option<SingleInstance> {
-    let mutex = unsafe {
-        CreateMutexW(
-            None,
-            false,
-            PCWSTR(u16cstr!("Local\\PopMax.SingleInstance").as_ptr()),
-        )
-        .expect("Failed to create PopMax single-instance mutex")
-    };
-
-    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        unsafe {
-            let _ = CloseHandle(mutex);
-        }
-        None
-    } else {
-        Some(SingleInstance(mutex))
-    }
-}
-
-fn show_existing_instance() {
-    let hwnd = unsafe { FindWindowW(None, PCWSTR(u16cstr!(APP_TITLE).as_ptr())) };
-    if let Ok(hwnd) = hwnd {
-        unsafe {
-            let _ = ShowWindow(hwnd, SW_SHOW);
-            let _ = SetForegroundWindow(hwnd);
-        }
-    }
-}
-
-

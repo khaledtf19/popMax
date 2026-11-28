@@ -5,11 +5,8 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use crate::{
-    types::{Item, Kind, RunCommand},
-    utils::get_load_path,
-    windows_icons::extract_icon,
-};
+use crate::{utils::get_load_path, windows_icons::extract_icon};
+use popmax_core::{Item, Kind, RunCommand, ScanEntry};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
@@ -111,14 +108,6 @@ fn parse_lnk(path: &Path) -> Option<ScannedApp> {
         icon_location,
         icon_index: *lnk.header().icon_index(),
     })
-}
-
-/// Holds a scanned app item along with the data needed to extract its icon later.
-#[derive(Clone, Serialize, Deserialize)]
-pub struct ScanEntry {
-    pub item: Item,
-    pub icon_location: PathBuf,
-    pub icon_index: i32,
 }
 
 /// Where the validated scan cache is stored.

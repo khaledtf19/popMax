@@ -25,6 +25,12 @@ pub enum Kind {
     Search,
 }
 
+/// Platform-level input events forwarded to the UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HotkeyEvent {
+    ToggleLauncher,
+}
+
 impl Item {
     /// A minimal item, useful for tests and platform adapters that only know a name.
     pub fn app(id: impl Into<String>, name: impl Into<String>) -> Self {

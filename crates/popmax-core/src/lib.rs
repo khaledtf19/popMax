@@ -7,8 +7,11 @@
 pub mod bangs;
 pub mod config;
 pub mod favorites;
+pub mod ports;
+pub mod scan;
 pub mod search;
 pub mod selection;
 pub mod types;
 
-pub use types::{Item, Kind, RunCommand};
+pub use scan::ScanEntry;
+pub use types::{HotkeyEvent, Item, Kind, RunCommand};

@@ -2,19 +2,15 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use crate::components::search::SearchEngine;
-use crate::consts;
+use crate::platform::platform;
 use crate::types::{Item, Kind};
-use crate::utils::asset_path;
-use gpui_kit::img;
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::*;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, IconName, VirtualListScrollHandle, h_flex, v_virtual_list};
-use webbrowser;
-use widestring::u16cstr;
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_HIDE, ShowWindow};
-use windows::core::PCWSTR;
+use gpui_kit::img;
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::*;
+use popmax_core::ports::{AppLauncher, AssetLocator};
 
 pub struct ToggleFavoriteEvent(pub usize);
 
@@ -180,7 +176,8 @@ impl Render for LauncherList {
                         let icon = if let Some(path) = &item.icon_path {
                             img(path.clone())
                         } else {
-                            let placeholder = asset_path("icons/placeHolderIcon.svg")
+                            let placeholder = platform()
+                                .asset_path("icons/placeHolderIcon.svg")
                                 .filter(|p| p.exists())
                                 .unwrap_or_else(|| {
                                     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -210,33 +207,19 @@ impl Render for LauncherList {
                                     let Some(item) = list.visible_item(ix).cloned() else {
                                         return;
                                     };
-                                    if item.kind == Kind::Search {
-                                        let _ = webbrowser::open(&item.id);
-                                        unsafe {
-                                            if let Ok(hwnd) = FindWindowW(
-                                                None,
-                                                PCWSTR(u16cstr!(consts::APP_NAME).as_ptr()),
-                                            ) {
-                                                let _ = ShowWindow(hwnd, SW_HIDE);
-                                            }
-                                        }
+                                    let launched = if item.kind == Kind::Search {
+                                        platform().open_url(&item.id).map_err(|err| {
+                                            eprintln!("Failed to open URL: {}", err);
+                                        })
                                     } else if let Some(command) = item.running_command.as_ref() {
-                                        match std::process::Command::new(&command.command)
-                                            .args(&command.args)
-                                            .spawn()
-                                        {
-                                            Ok(_) => unsafe {
-                                                if let Ok(hwnd) = FindWindowW(
-                                                    None,
-                                                    PCWSTR(u16cstr!(consts::APP_NAME).as_ptr()),
-                                                ) {
-                                                    let _ = ShowWindow(hwnd, SW_HIDE);
-                                                }
-                                            },
-                                            Err(e) => {
-                                                eprintln!("Failed to spawn command: {}", e);
-                                            }
-                                        }
+                                        platform().launch(command).map_err(|err| {
+                                            eprintln!("Failed to spawn command: {}", err);
+                                        })
+                                    } else {
+                                        return;
+                                    };
+                                    if launched.is_ok() {
+                                        platform().hide_window();
                                     }
                                 }))
                                 .child(
@@ -272,4 +255,3 @@ impl Render for LauncherList {
         .track_scroll(&self.scroll_handle)
     }
 }
-

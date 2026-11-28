@@ -1,6 +1,8 @@
 use crossbeam_channel::{Receiver, unbounded};
 use std::thread;
 
+use popmax_core::HotkeyEvent;
+
 use windows::Win32::{
     Foundation::HWND,
     UI::{
@@ -9,10 +11,6 @@ use windows::Win32::{
     },
 };
 
-#[derive(Debug, Clone, Copy)]
-pub enum HotkeyEvent {
-    ToggleLauncher,
-}
 const HOTKEY_ID: i32 = 1;
 
 pub fn start() -> (thread::JoinHandle<()>, Receiver<HotkeyEvent>) {

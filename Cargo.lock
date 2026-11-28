@@ -6,24 +6,11 @@ version = 4
 name = "PopMax"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "crossbeam-channel",
  "embed-resource 2.5.2",
  "gpui-kit",
- "image",
- "lnk",
- "nucleo",
  "popmax-core",
- "rayon",
- "serde",
- "serde_json",
- "smol",
- "urlencoding",
- "walkdir",
- "webbrowser",
- "widestring",
- "windows 0.58.0",
- "winreg 0.52.0",
+ "popmax-platform-windows",
 ]
 
 [[package]]
@@ -5102,6 +5089,25 @@ dependencies = [
  "serde",
  "serde_json",
  "urlencoding",
+]
+
+[[package]]
+name = "popmax-platform-windows"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "crossbeam-channel",
+ "image",
+ "lnk",
+ "popmax-core",
+ "rayon",
+ "serde",
+ "serde_json",
+ "walkdir",
+ "webbrowser",
+ "widestring",
+ "windows 0.58.0",
+ "winreg 0.52.0",
 ]
 
 [[package]]
