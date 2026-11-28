@@ -1,22 +1,19 @@
 ---
 const favorites = [
-  { name: 'Zed', shortcut: 'Ctrl+1', icon: '/demo/zed.png' },
-  { name: 'Zen', shortcut: 'Ctrl+2', icon: '/demo/zen.png' },
-  { name: 'Stremio version 5.0.23', shortcut: 'Ctrl+3', icon: '/demo/stremio.png' },
-  { name: 'OpenCode', shortcut: 'Ctrl+4', icon: '/demo/opencode.png' },
+  { name: 'Claude Code', shortcut: 'Ctrl+1', icon: '/demo/claude-code.png' },
+  { name: 'ChatGPT', shortcut: 'Ctrl+2', icon: '/demo/chatgpt.png' },
+  { name: 'Zed', shortcut: 'Ctrl+3', icon: '/demo/zed.png' },
+  { name: 'Zen', shortcut: 'Ctrl+4', icon: '/demo/zen.png' },
 ];
 
 const apps = [
-  { name: 'Antigravity IDE', icon: '/demo/antigravity-ide.png' },
-  { name: 'Antigravity', icon: '/demo/antigravity.png' },
-  { name: 'Apidog', icon: '/demo/apidog.png' },
-  { name: 'Beekeeper Studio', icon: '/demo/beekeeper.png' },
-  { name: 'BitTorrent Web', icon: '/demo/bittorrent.png' },
-  { name: 'Cap', icon: '/demo/cap.png' },
+  { name: 'Claude Code', icon: '/demo/claude-code.png', pinned: true },
+  { name: 'ChatGPT', icon: '/demo/chatgpt.png' },
   { name: 'Zed', icon: '/demo/zed.png' },
   { name: 'Zen', icon: '/demo/zen.png' },
-  { name: 'OpenCode', icon: '/demo/opencode.png' },
-  { name: 'Stremio', icon: '/demo/stremio.png' },
+  { name: 'Discord', icon: '/demo/discord.png' },
+  { name: 'Google Chrome', icon: '/demo/chrome.png' },
+  { name: 'Obsidian', icon: '/demo/obsidian.png' },
 ];
 ---
 
@@ -91,6 +88,7 @@ const apps = [
 
   const star =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z"/></svg>';
+  const starFilled = star.replace('<svg ', '<svg fill="currentColor" ');
 
   let selected = 0;
   let visible = apps;
@@ -98,18 +96,26 @@ const apps = [
 
   function render() {
     results.innerHTML = visible
-      .slice(0, 6)
       .map(
         (app, i) => `
         <div class="row${i === selected ? ' selected' : ''}" data-idx="${i}" role="option" aria-selected="${i === selected}">
           <img src="${app.icon}" alt="" width="32" height="32" />
           <span class="row-name">${app.name}</span>
-          <span class="row-star">${star}</span>
+          <span class="row-star${app.pinned ? ' pinned' : ''}">${app.pinned ? starFilled : star}</span>
         </div>`
       )
       .join('');
 
     scopeDynamic();
+    const active = results.querySelector('.row.selected');
+    if (active) {
+      const top = active.offsetTop;
+      const bottom = top + active.offsetHeight;
+      if (top < results.scrollTop) results.scrollTop = top;
+      else if (bottom > results.scrollTop + results.clientHeight) {
+        results.scrollTop = bottom - results.clientHeight;
+      }
+    }
     empty.hidden = visible.length > 0;
     results.hidden = visible.length === 0;
 
@@ -149,14 +155,11 @@ const apps = [
   input.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      if (visible.length) selected = (selected + 1) % Math.min(visible.length, 6);
+      if (visible.length) selected = (selected + 1) % visible.length;
       render();
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      if (visible.length) {
-        const count = Math.min(visible.length, 6);
-        selected = (selected - 1 + count) % count;
-      }
+      if (visible.length) selected = (selected - 1 + visible.length) % visible.length;
       render();
     } else if (event.key === 'Enter') {
       event.preventDefault();
@@ -351,6 +354,24 @@ const apps = [
     right: 8px;
     left: 8px;
     bottom: 8px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: 6px;
+    scrollbar-color: #414868 transparent;
+    scrollbar-width: thin;
+  }
+
+  .results::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .results::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .results::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: #414868;
   }
 
   .row {
@@ -402,6 +423,10 @@ const apps = [
     color: #b3bce4;
   }
 
+  .row-star.pinned {
+    color: #e0af68;
+  }
+
   .row-star svg {
     width: 18px;
     height: 18px;
@@ -409,6 +434,10 @@ const apps = [
     stroke: currentColor;
     stroke-width: 1.6;
     stroke-linejoin: round;
+  }
+
+  .row-star.pinned svg {
+    fill: currentColor;
   }
 
   .empty {
