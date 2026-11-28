@@ -21,10 +21,12 @@ build scripts, so no extra setup is needed after cloning.
 ```
 website/
 ├── public/
+│   ├── assets/icons/            # gpui-kit icons for the WASM demo
 │   ├── demo/                    # real app icons used by the interactive demo
 │   ├── favicon.ico              # app icon
 │   ├── popmax-icon.png          # app icon used in the brand
-│   └── popmax-screenshot.png    # real screenshot, used as a no-JS fallback
+│   ├── popmax-screenshot.png    # real screenshot, used as a no-JS fallback
+│   └── popmax-wasm/             # generated WASM demo bundle + loader
 ├── src/
 │   ├── components/
 │   │   ├── Icon.astro           # inline SVG icon set
@@ -33,7 +35,8 @@ website/
 │   ├── layouts/
 │   │   └── Layout.astro         # document head, fonts, metadata
 │   ├── pages/
-│   │   └── index.astro          # the landing page
+│   │   ├── index.astro          # the landing page
+│   │   └── demo.astro           # page hosting the real WASM launcher
 │   └── styles/
 │       └── global.css           # design tokens and all page styles
 ├── astro.config.mjs
@@ -54,4 +57,8 @@ website/
   `public/demo/`. Typing filters the list; arrows, Enter and Escape work, and
   the results scroll when there are more apps than fit. Click a star to add or
   remove any app from the favorites row (up to six); starred apps are highlighted.
+- **Real WASM demo** — `src/pages/demo.astro` loads the GPUI app compiled to
+  WebAssembly from `public/popmax-wasm/`. It needs a browser with WebGPU or
+  WebGL2. Rebuild that bundle from `../crates/popmax-web` with `scripts/build.sh`
+  after changing the Rust UI.
   The static screenshot is kept as a no-JavaScript fallback and for OG metadata.
