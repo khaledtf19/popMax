@@ -22,6 +22,7 @@ build scripts, so no extra setup is needed after cloning.
 website/
 ├── public/
 │   ├── favicon.ico              # app icon
+│   ├── popmax-icon.png          # app icon used in the brand
 │   └── popmax-screenshot.png    # real screenshot used in the hero
 ├── src/
 │   ├── components/
