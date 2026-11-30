@@ -9,31 +9,61 @@ pub mod load_themes;
 
 mod consts;
 
-use std::cell::Cell;
-
 use crossbeam_channel::Receiver;
 use gpui_kit::component::Root;
 use gpui_kit::*;
-use popmax_core::{HotkeyEvent, ports::Platform};
+use popmax_core::HotkeyEvent;
 
 use launcher::{
     Cancel, Confirm, FocusSearch, LauncherState, SelectNext, SelectPrev, ToggleFavorite,
 };
 
-thread_local! {
-    static PLATFORM: Cell<Option<&'static dyn Platform>> = const { Cell::new(None) };
+/// Where the injected platform lives.
+///
+/// Native GPUI runs views on several threads, so the platform must be in a
+/// process-wide store. The browser platform is single-threaded and is not
+/// `Sync`, so WASM keeps it in thread-local storage instead.
+#[cfg(not(target_family = "wasm"))]
+mod platform_store {
+    use std::sync::OnceLock;
+
+    use popmax_core::ports::Platform;
+
+    static PLATFORM: OnceLock<&'static (dyn Platform + Send + Sync)> = OnceLock::new();
+
+    pub fn init(platform: &'static (dyn Platform + Send + Sync)) {
+        let _ = PLATFORM.set(platform);
+    }
+
+    pub fn get() -> &'static dyn Platform {
+        *PLATFORM
+            .get()
+            .expect("popmax-ui: platform has not been initialised")
+    }
 }
 
-/// Install the platform implementation. Called once by the application shell.
-pub fn init_platform(platform: &'static dyn Platform) {
-    PLATFORM.set(Some(platform));
+#[cfg(target_family = "wasm")]
+mod platform_store {
+    use std::cell::Cell;
+
+    use popmax_core::ports::Platform;
+
+    thread_local! {
+        static PLATFORM: Cell<Option<&'static dyn Platform>> = const { Cell::new(None) };
+    }
+
+    pub fn init(platform: &'static dyn Platform) {
+        PLATFORM.set(Some(platform));
+    }
+
+    pub fn get() -> &'static dyn Platform {
+        PLATFORM
+            .get()
+            .expect("popmax-ui: platform has not been initialised")
+    }
 }
 
-pub fn platform() -> &'static dyn Platform {
-    PLATFORM
-        .get()
-        .expect("popmax-ui: platform has not been initialised")
-}
+pub use platform_store::{get as platform, init as init_platform};
 
 /// Initialise GPUI component state and themes.
 pub fn init(cx: &mut App) {
