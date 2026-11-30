@@ -57,8 +57,33 @@ website/
   `public/demo/`. Typing filters the list; arrows, Enter and Escape work, and
   the results scroll when there are more apps than fit. Click a star to add or
   remove any app from the favorites row (up to six); starred apps are highlighted.
+  The static screenshot is kept as a no-JavaScript fallback and for OG metadata.
 - **Real WASM demo** — `src/pages/demo.astro` loads the GPUI app compiled to
   WebAssembly from `public/popmax-wasm/`. It needs a browser with WebGPU or
   WebGL2. Rebuild that bundle from `../crates/popmax-web` with `scripts/build.sh`
   after changing the Rust UI.
-  The static screenshot is kept as a no-JavaScript fallback and for OG metadata.
+
+## Deploying to Cloudflare Pages
+
+Configure the Pages project with:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `website` |
+| Build command | `pnpm build` |
+| Output directory | `dist` |
+| Node version | 22 |
+
+The `packageManager` field pins pnpm to `12.11.2`; Cloudflare Pages honours it,
+or set `PNPM_VERSION=12.11.2` as a build environment variable.
+
+`public/_headers` is copied into `dist/` and sets `application/wasm` for the
+WASM bundle plus cache lifetimes. The site is rooted at `/`, so no Astro `base`
+is configured. The WASM file is ~22 MB, just under Cloudflare Pages' per-file
+size limit; if that limit changes, host the bundle separately and point the
+loader at it.
+
+No COOP/COEP headers are needed: `popmax-web` uses GPUI's single-threaded web
+platform. Adding `Cross-Origin-Embedder-Policy` would break the Google Fonts
+loaded by the landing page.
+
