@@ -1,17 +1,5 @@
 # Cloudflare Pages headers.
-# The single-threaded GPUI web platform does not need COOP/COEP.
 
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-
-# wasm-bindgen needs the correct MIME type for streaming compilation.
-/popmax-wasm/*.wasm
-  Content-Type: application/wasm
-  Cache-Control: public, max-age=3600
-
-/popmax-wasm/*.js
-  Cache-Control: public, max-age=3600
-
-/assets/icons/*
-  Cache-Control: public, max-age=86400
