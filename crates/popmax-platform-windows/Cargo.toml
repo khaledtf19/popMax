@@ -1,0 +1,29 @@
+[package]
+name = "popmax-platform-windows"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+popmax-core = { path = "../popmax-core" }
+anyhow = "1.0"
+crossbeam-channel = "0.5"
+image = "0.25"
+lnk = "0.6"
+rayon = "1.12.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+widestring = "1.0"
+walkdir = "2"
+webbrowser = "1"
+winreg = "0.52"
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Threading",
+    "Win32_System_Environment",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_Graphics_Gdi",
+] }

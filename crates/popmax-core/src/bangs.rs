@@ -60,15 +60,18 @@ pub const BANGS: &[Bang] = &[
 /// doesn't start with any known bang prefix.
 pub fn parse_bang(input: &str) -> Option<(&'static Bang, &str)> {
     let input = input.trim();
+    let mut best: Option<(&'static Bang, &str)> = None;
     for bang in BANGS {
         if let Some(rest) = input.strip_prefix(bang.prefix) {
             let query = rest.trim();
-            if !query.is_empty() {
-                return Some((bang, query));
+            if !query.is_empty()
+                && best.is_none_or(|(current, _)| bang.prefix.len() > current.prefix.len())
+            {
+                best = Some((bang, query));
             }
         }
     }
-    None
+    best
 }
 
 /// Build the full search URL by inserting the URL-encoded query into the
@@ -94,7 +97,15 @@ mod tests {
     fn parse_youtube_bang() {
         let (bang, query) = parse_bang("!y test video").expect("should parse !y");
         assert_eq!(bang.prefix, "!y");
+        assert_eq!(bang.name, "YouTube");
         assert_eq!(query, "test video");
+    }
+
+    #[test]
+    fn parse_longer_prefix_before_shorter_one() {
+        let (bang, query) = parse_bang("!gh popmax").expect("should parse !gh");
+        assert_eq!(bang.prefix, "!gh");
+        assert_eq!(query, "popmax");
     }
 
     #[test]

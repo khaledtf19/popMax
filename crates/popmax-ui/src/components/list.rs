@@ -2,19 +2,14 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use crate::components::search::SearchEngine;
-use crate::consts;
-use crate::types::{Item, Kind};
-use crate::utils::asset_path;
-use gpui_kit::img;
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::*;
+use crate::platform;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, IconName, VirtualListScrollHandle, h_flex, v_virtual_list};
-use webbrowser;
-use widestring::u16cstr;
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_HIDE, ShowWindow};
-use windows::core::PCWSTR;
+use gpui_kit::img;
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use popmax_core::{Item, Kind};
 
 pub struct ToggleFavoriteEvent(pub usize);
 
@@ -60,8 +55,8 @@ impl LauncherList {
     }
 
     pub fn update_filtered(&mut self, input: &str, cx: &mut Context<Self>) {
-        if let Some((bang, bang_query)) = crate::bangs::parse_bang(input) {
-            let url = crate::bangs::search_url(bang, bang_query);
+        if let Some((bang, bang_query)) = popmax_core::bangs::parse_bang(input) {
+            let url = popmax_core::bangs::search_url(bang, bang_query);
             self.is_bang = true;
             self.bang_item = Some(Item {
                 id: url,
@@ -108,37 +103,14 @@ impl LauncherList {
     }
 
     pub fn select_next(&mut self) {
-        let visible_len = self.visible_len();
-        if visible_len == 0 {
-            self.selected_index = None;
-            return;
-        }
-        let next = match self.selected_index {
-            Some(ix) if ix + 1 < visible_len => ix + 1,
-            Some(_) => 0,
-            None => 0,
-        };
-
-        self.selected_index = Some(next);
+        self.selected_index =
+            popmax_core::selection::next_index(self.selected_index, self.visible_len());
         self.scroll_to_selected();
     }
 
     pub fn select_prev(&mut self) {
-        let visible_len = self.visible_len();
-        if visible_len == 0 {
-            self.selected_index = None;
-            return;
-        }
-
-        let last = visible_len.saturating_sub(1);
-
-        let prev = match self.selected_index {
-            Some(0) => last,
-            Some(ix) => ix - 1,
-            None => last,
-        };
-
-        self.selected_index = Some(prev);
+        self.selected_index =
+            popmax_core::selection::previous_index(self.selected_index, self.visible_len());
         self.scroll_to_selected();
     }
 
@@ -200,17 +172,19 @@ impl Render for LauncherList {
                         let item = view.visible_item(ix)?;
                         let item_index = view.visible_item_index(ix);
 
-                        let icon = if let Some(path) = &item.icon_path {
-                            img(path.clone())
-                        } else {
-                            let placeholder = asset_path("icons/placeHolderIcon.svg")
-                                .filter(|p| p.exists())
-                                .unwrap_or_else(|| {
-                                    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                                        .join("src/icons/placeHolderIcon.svg")
-                                });
-                            img(placeholder)
-                        };
+                        let icon = item
+                            .icon_path
+                            .as_ref()
+                            .filter(|path| path.exists())
+                            .map(|path| img(path.clone()).into_any_element())
+                            .unwrap_or_else(|| {
+                                div()
+                                    .w(px(28.))
+                                    .h(px(28.))
+                                    .rounded_md()
+                                    .bg(cx.theme().accent)
+                                    .into_any_element()
+                            });
 
                         Some(
                             h_flex()
@@ -233,33 +207,19 @@ impl Render for LauncherList {
                                     let Some(item) = list.visible_item(ix).cloned() else {
                                         return;
                                     };
-                                    if item.kind == Kind::Search {
-                                        let _ = webbrowser::open(&item.id);
-                                        unsafe {
-                                            if let Ok(hwnd) = FindWindowW(
-                                                None,
-                                                PCWSTR(u16cstr!(consts::APP_NAME).as_ptr()),
-                                            ) {
-                                                let _ = ShowWindow(hwnd, SW_HIDE);
-                                            }
-                                        }
+                                    let launched = if item.kind == Kind::Search {
+                                        platform().open_url(&item.id).map_err(|err| {
+                                            eprintln!("Failed to open URL: {}", err);
+                                        })
                                     } else if let Some(command) = item.running_command.as_ref() {
-                                        match std::process::Command::new(&command.command)
-                                            .args(&command.args)
-                                            .spawn()
-                                        {
-                                            Ok(_) => unsafe {
-                                                if let Ok(hwnd) = FindWindowW(
-                                                    None,
-                                                    PCWSTR(u16cstr!(consts::APP_NAME).as_ptr()),
-                                                ) {
-                                                    let _ = ShowWindow(hwnd, SW_HIDE);
-                                                }
-                                            },
-                                            Err(e) => {
-                                                eprintln!("Failed to spawn command: {}", e);
-                                            }
-                                        }
+                                        platform().launch(command).map_err(|err| {
+                                            eprintln!("Failed to spawn command: {}", err);
+                                        })
+                                    } else {
+                                        return;
+                                    };
+                                    if launched.is_ok() {
+                                        platform().hide_window();
                                     }
                                 }))
                                 .child(
@@ -295,4 +255,3 @@ impl Render for LauncherList {
         .track_scroll(&self.scroll_handle)
     }
 }
-

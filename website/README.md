@@ -55,3 +55,25 @@ website/
   the results scroll when there are more apps than fit. Click a star to add or
   remove any app from the favorites row (up to six); starred apps are highlighted.
   The static screenshot is kept as a no-JavaScript fallback and for OG metadata.
+## Deploying to Cloudflare Pages
+
+Configure the Pages project with:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `website` |
+| Build command | `pnpm build` |
+| Output directory | `dist` |
+| Node version | 22 |
+
+The `packageManager` field pins pnpm to `12.11.2`; Cloudflare Pages honours it,
+or set `PNPM_VERSION=12.11.2` as a build environment variable.
+
+`public/_headers` is copied into `dist/` and adds basic security headers. The
+site is rooted at `/`, so no Astro `base` is configured.
+
+The GPUI-to-WASM demo is built in `../crates/popmax-web` but is intentionally
+not deployed yet. To ship it later, add `src/pages/demo.astro`, copy the
+generated bundle into `public/popmax-wasm/` and the gpui-kit icons into
+`public/assets/icons/`, then restore the WASM header rules in `public/_headers`.
+

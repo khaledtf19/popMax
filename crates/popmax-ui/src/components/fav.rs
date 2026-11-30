@@ -1,11 +1,4 @@
-use std::path::PathBuf;
-
-use crate::{
-    consts,
-    types::{Item, Kind},
-    utils::{asset_path, get_load_path},
-};
-use gpui_kit::*;
+use crate::platform;
 use gpui_kit::component::{
     ActiveTheme, IconName, Sizable,
     button::{Button, ButtonVariants},
@@ -13,9 +6,8 @@ use gpui_kit::component::{
     kbd::Kbd,
     label::Label,
 };
-use widestring::u16cstr;
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_HIDE, ShowWindow};
-use windows::core::PCWSTR;
+use gpui_kit::*;
+use popmax_core::{Item, Kind};
 
 pub struct Fav {
     pub favorites: Vec<Item>,
@@ -28,30 +20,11 @@ impl Fav {
     }
 
     fn load_favorites() -> Vec<Item> {
-        let Some(path) = get_load_path() else {
-            return Vec::new();
-        };
-        let path = path.join("favorites.json");
-        if !path.exists() {
-            return Vec::new();
-        }
-        let Ok(content) = std::fs::read_to_string(&path) else {
-            return Vec::new();
-        };
-        serde_json::from_str(&content).unwrap_or_default()
+        platform().load_favorites()
     }
 
     pub fn save_favorites_to_disk(&self) {
-        let Some(path) = get_load_path() else {
-            return;
-        };
-        let path = path.join("favorites.json");
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(content) = serde_json::to_string(&self.favorites) {
-            let _ = std::fs::write(&path, content);
-        }
+        platform().save_favorites(&self.favorites);
     }
 
     pub fn add_favorite(&mut self, item: Item, cx: &mut Context<Self>) {
@@ -84,17 +57,19 @@ impl Render for Fav {
                 .iter()
                 .enumerate()
                 .map(|(ix, item)| {
-                    let icon = if let Some(path) = &item.icon_path {
-                        img(path.clone())
-                    } else {
-                        let placeholder = asset_path("icons/placeHolderIcon.svg")
-                            .filter(|p| p.exists())
-                            .unwrap_or_else(|| {
-                                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                                    .join("src/icons/placeHolderIcon.svg")
-                            });
-                        img(placeholder)
-                    };
+                    let icon = item
+                        .icon_path
+                        .as_ref()
+                        .filter(|path| path.exists())
+                        .map(|path| img(path.clone()).size_8().into_any_element())
+                        .unwrap_or_else(|| {
+                            div()
+                                .w(px(28.))
+                                .h(px(28.))
+                                .rounded_md()
+                                .bg(cx.theme().accent)
+                                .into_any_element()
+                        });
 
                     let item_clone = item.clone();
                     let remove_id = item_clone.id.clone();
@@ -114,28 +89,22 @@ impl Render for Fav {
                         .hover(|this| this.bg(cx.theme().secondary_hover))
                         .cursor_pointer()
                         .on_click(cx.listener(move |_this, _, _window, _cx| {
-                            if item_clone.kind == Kind::Search {
-                                let _ = webbrowser::open(&item_clone.id);
+                            let launched = if item_clone.kind == Kind::Search {
+                                platform().open_url(&item_clone.id).map_err(|err| {
+                                    eprintln!("Failed to open URL: {}", err);
+                                })
                             } else if let Some(command) = &item_clone.running_command {
-                                match std::process::Command::new(&command.command)
-                                    .args(&command.args)
-                                    .spawn()
-                                {
-                                    Ok(_) => {}
-                                    Err(e) => {
-                                        eprintln!("Failed to spawn command: {}", e);
-                                    }
-                                }
-                            }
-                            unsafe {
-                                if let Ok(hwnd) =
-                                    FindWindowW(None, PCWSTR(u16cstr!(consts::APP_NAME).as_ptr()))
-                                {
-                                    let _ = ShowWindow(hwnd, SW_HIDE);
-                                }
+                                platform().launch(command).map_err(|err| {
+                                    eprintln!("Failed to spawn command: {}", err);
+                                })
+                            } else {
+                                return;
+                            };
+                            if launched.is_ok() {
+                                platform().hide_window();
                             }
                         }))
-                        .child(icon.size_8())
+                        .child(icon)
                         .child(
                             h_flex().absolute().top_0().right_0().child(
                                 Button::new(format!("remove-fav-{}", ix))
@@ -163,4 +132,3 @@ impl Render for Fav {
         )
     }
 }
-
