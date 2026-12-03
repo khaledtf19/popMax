@@ -112,7 +112,7 @@ pub fn open(cx: &mut App) {
             inactive_frame_interval: None,
         },
         |window, cx| {
-            let view = cx.new(|cx| ThemeSwitcher::new(cx));
+            let view = cx.new(ThemeSwitcher::new);
             cx.new(|cx| Root::new(view, window, cx))
         },
     )

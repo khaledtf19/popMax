@@ -16,6 +16,7 @@ use popmax_core::HotkeyEvent;
 
 use launcher::{
     Cancel, Confirm, FocusSearch, LauncherState, SelectNext, SelectPrev, ToggleFavorite,
+    ToggleThemes,
 };
 
 /// Where the injected platform lives.
@@ -88,13 +89,14 @@ pub fn run(hotkey_rx: Receiver<HotkeyEvent>) {
             KeyBinding::new("escape", Cancel, None),
             KeyBinding::new("ctrl-d", ToggleFavorite, None),
             KeyBinding::new("ctrl-k", FocusSearch, None),
+            KeyBinding::new("ctrl-t", ToggleThemes, None),
         ]);
 
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
-                    size(px(600.0), px(500.0)),
+                    size(px(consts::WINDOW_WIDTH), px(consts::WINDOW_HEIGHT)),
                     cx,
                 ))),
                 titlebar: Some(TitlebarOptions {
