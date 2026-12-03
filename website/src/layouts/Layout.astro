@@ -2,13 +2,13 @@
 import '../styles/global.css';
 
 interface Props {
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
 }
 
 const {
-  title = 'PopMax — Launch anything, instantly',
-  description = 'A fast, keyboard-first Windows application launcher built with Rust and GPUI. Search your Start Menu, use bang shortcuts, and pin favorites.',
+  title = 'PopMax — Launch anything, at native speed',
+  description = 'A fast, keyboard-first Windows application launcher built with Rust and GPUI. Search your Start Menu, use bang shortcuts, switch across 21 theme packs, and pin favorites.',
 } = Astro.props;
 
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : Astro.url;
@@ -22,19 +22,22 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : Astro.u
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/popmax-icon.png" />
 
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content="/popmax-screenshot.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#f4f1e8" />
+    <meta name="theme-color" content="#0b0d14" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>

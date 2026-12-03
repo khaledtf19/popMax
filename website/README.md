@@ -22,8 +22,10 @@ build scripts, so no extra setup is needed after cloning.
 website/
 ├── public/
 │   ├── demo/                    # real app icons used by the interactive demo
-│   ├── favicon.ico              # app icon
-│   ├── popmax-icon.png          # app icon used in the brand
+│   ├── favicon.ico              # multi-size app icon (ICO)
+│   ├── favicon.svg              # vector app icon (SVG)
+│   ├── popmax-icon.png          # 256px PNG app icon
+│   ├── popmax-logo.svg          # vector brand mark used in the navbar & footer
 │   └── popmax-screenshot.png    # real screenshot, used as a no-JS fallback
 ├── src/
 │   ├── components/
@@ -47,13 +49,14 @@ website/
 - **Copy and links** live in the frontmatter of `src/pages/index.astro`
   (`repo`, `releases`, `features`, `bangs`, `shortcuts`).
 - **Colors and spacing** are CSS custom properties at the top of
-  `src/styles/global.css`. The palette is a warm paper-and-ink scheme with a
-  single violet accent.
+  `src/styles/global.css`. The palette is a dark Tokyo Night developer theme
+  matching PopMax’s default appearance (`#0b0d14` canvas, `#7aa2f7` periwinkle
+  and `#7dcfff` cyan accents).
 - **Interactive demo** — `src/components/LauncherDemo.astro` recreates the
-  launcher in HTML/CSS/JS with the real Tokyo Night colors and app icons from
-  `public/demo/`. Typing filters the list; arrows, Enter and Escape work, and
-  the results scroll when there are more apps than fit. Click a star to add or
-  remove any app from the favorites row (up to six); starred apps are highlighted.
+  launcher in HTML/CSS/JS with real theme palettes and app icons from
+  `public/demo/`. Typing fuzzy-filters apps or previews live bang shortcuts
+  (`!g`, `!y`, `!gh`, etc.); arrows, Enter, `Ctrl+D`, `Ctrl+1–6`, and Escape
+  work, and the gear icon or theme cards switch between real PopMax themes live.
   The static screenshot is kept as a no-JavaScript fallback and for OG metadata.
 ## Deploying to Cloudflare Pages
 

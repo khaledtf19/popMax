@@ -2,11 +2,162 @@
 const apps = [
   { name: 'Claude Code', icon: '/demo/claude-code.png', favorite: true },
   { name: 'ChatGPT', icon: '/demo/chatgpt.png', favorite: true },
+  { name: 'Zed', icon: '/demo/zed.png', favorite: true },
+  { name: 'Zen', icon: '/demo/zen.png', favorite: true },
   { name: 'Discord', icon: '/demo/discord.png' },
   { name: 'Google Chrome', icon: '/demo/chrome.png' },
   { name: 'Obsidian', icon: '/demo/obsidian.png' },
-  { name: 'Zed', icon: '/demo/zed.png', favorite: true },
-  { name: 'Zen', icon: '/demo/zen.png', favorite: true },
+];
+
+const bangs = [
+  { prefix: '!g', name: 'Google', url: 'https://google.com/search?q={}' },
+  { prefix: '!y', name: 'YouTube', url: 'https://youtube.com/results?search_query={}' },
+  { prefix: '!w', name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Special:Search?search={}' },
+  { prefix: '!gh', name: 'GitHub', url: 'https://github.com/search?q={}' },
+  { prefix: '!r', name: 'Reddit', url: 'https://www.reddit.com/search/?q={}' },
+  { prefix: '!a', name: 'Amazon', url: 'https://www.amazon.com/s?k={}' },
+  { prefix: '!s', name: 'Stack Overflow', url: 'https://stackoverflow.com/search?q={}' },
+  { prefix: '!m', name: 'MDN', url: 'https://developer.mozilla.org/en-US/search?q={}' },
+  { prefix: '!x', name: 'X / Twitter', url: 'https://x.com/search?q={}' },
+];
+
+const themes = [
+  {
+    id: 'tokyo-night',
+    name: 'Tokyo Night',
+    bg: '#1a1b26',
+    input: '#1e212e',
+    surface: '#292e42',
+    surfaceHover: '#2d3349',
+    rowAlt: '#212434',
+    selBg: '#202641',
+    fg: '#c0caf5',
+    fgStrong: '#ffffff',
+    muted: '#565f89',
+    accent: '#7aa2f7',
+    star: '#e0af68',
+    border: '#292e42',
+    scroll: '#414868',
+  },
+  {
+    id: 'catppuccin-mocha',
+    name: 'Catppuccin Mocha',
+    bg: '#181825',
+    input: '#1e1e2e',
+    surface: '#302d41',
+    surfaceHover: '#3a364e',
+    rowAlt: '#222133',
+    selBg: '#28273e',
+    fg: '#cdd6f4',
+    fgStrong: '#ffffff',
+    muted: '#6c7086',
+    accent: '#cba6f7',
+    star: '#f9e2af',
+    border: '#313244',
+    scroll: '#4e4e5e',
+  },
+  {
+    id: 'gruvbox-dark',
+    name: 'Gruvbox Dark',
+    bg: '#1d2021',
+    input: '#252627',
+    surface: '#282828',
+    surfaceHover: '#333332',
+    rowAlt: '#242525',
+    selBg: '#322b1e',
+    fg: '#ebdbb2',
+    fgStrong: '#fbf1c7',
+    muted: '#928374',
+    accent: '#d79921',
+    star: '#fabd2f',
+    border: '#3e3936',
+    scroll: '#504945',
+  },
+  {
+    id: 'everforest-dark',
+    name: 'Everforest Dark',
+    bg: '#262e34',
+    input: '#22292e',
+    surface: '#2e383b',
+    surfaceHover: '#364145',
+    rowAlt: '#2a3337',
+    selBg: '#2d3a34',
+    fg: '#d3c6aa',
+    fgStrong: '#ede4cf',
+    muted: '#7a8478',
+    accent: '#a7c080',
+    star: '#dbbc7f',
+    border: '#40484c',
+    scroll: '#485156',
+  },
+  {
+    id: 'ayu-dark',
+    name: 'Ayu Dark',
+    bg: '#0d1016',
+    input: '#131720',
+    surface: '#1f2127',
+    surfaceHover: '#262932',
+    rowAlt: '#151820',
+    selBg: '#242019',
+    fg: '#b3b1ad',
+    fgStrong: '#f3f3f3',
+    muted: '#5c6069',
+    accent: '#ffb454',
+    star: '#ffb454',
+    border: '#242730',
+    scroll: '#3a3f4b',
+  },
+  {
+    id: 'matrix',
+    name: 'Matrix',
+    bg: '#020d02',
+    input: '#041404',
+    surface: '#061c06',
+    surfaceHover: '#0b290b',
+    rowAlt: '#041404',
+    selBg: '#092b09',
+    fg: '#88ff88',
+    fgStrong: '#c9ffc9',
+    muted: '#257825',
+    accent: '#00ff55',
+    star: '#ffea00',
+    border: '#0c330c',
+    scroll: '#155415',
+  },
+  {
+    id: 'catppuccin-latte',
+    name: 'Catppuccin Latte',
+    bg: '#e5e9ef',
+    input: '#eff1f5',
+    surface: '#dce0e8',
+    surfaceHover: '#cfd5e2',
+    rowAlt: '#eff1f5',
+    selBg: '#d8dff8',
+    fg: '#4c4f69',
+    fgStrong: '#1f2233',
+    muted: '#8c8fa1',
+    accent: '#7287fd',
+    star: '#df8e1d',
+    border: '#ccd0da',
+    scroll: '#acb0be',
+  },
+  {
+    id: 'solarized-dark',
+    name: 'Solarized Dark',
+    bg: '#002b36',
+    input: '#05323e',
+    surface: '#073642',
+    surfaceHover: '#0c4352',
+    rowAlt: '#05313c',
+    selBg: '#0b4453',
+    fg: '#eee8d5',
+    fgStrong: '#fdf6e3',
+    muted: '#839496',
+    accent: '#2aa198',
+    star: '#b58900',
+    border: '#0f4756',
+    scroll: '#586e75',
+  },
 ];
 
 const favorites = apps
@@ -16,34 +167,72 @@ const favorites = apps
 
 <div class="demo-shell" data-demo>
   <div class="demo-scale" data-demo-scale>
-    <div class="launcher" role="application" aria-label="Interactive PopMax launcher demo">
-      <div class="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="11" cy="11" r="7"></circle>
-          <path d="m20.5 20.5-3.6-3.6"></path>
-        </svg>
-        <input
-          id="demo-search"
-          type="text"
-          placeholder="Search..."
-          aria-label="Search apps"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-        />
-        <span class="search-hint">Ctrl+K</span>
-        <button class="gear" type="button" aria-label="Settings" tabindex="-1">
+    <div
+      class="launcher"
+      id="demo-launcher"
+      role="application"
+      aria-label="Interactive PopMax launcher demo"
+    >
+      <div class="search-bar-wrap">
+        <div class="search">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20.5 20.5-3.6-3.6"></path>
+          </svg>
+          <input
+            id="demo-search"
+            type="text"
+            placeholder="Search apps or type !g, !y, !gh..."
+            aria-label="Search apps or try a bang shortcut"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+          <span class="search-hint">Ctrl+K</span>
+        </div>
+
+        <button
+          class="gear"
+          id="demo-gear"
+          type="button"
+          aria-label="Switch theme"
+          aria-expanded="false"
+          title="Switch launcher theme"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+            ></path>
             <circle cx="12" cy="12" r="3"></circle>
           </svg>
         </button>
+
+        <div class="theme-popover" id="demo-theme-popover" hidden>
+          <div class="theme-popover-head">
+            <span>Theme</span>
+            <span class="theme-count">21 packs</span>
+          </div>
+          <div class="theme-popover-list">
+            {themes.map((t, i) => (
+              <button
+                type="button"
+                class={`theme-opt${i === 0 ? ' active' : ''}`}
+                data-theme-opt={t.id}
+              >
+                <span class="theme-dot" style={`background:${t.bg};border-color:${t.accent}`}>
+                  <i style={`background:${t.accent}`}></i>
+                </span>
+                <span>{t.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div class="favorites" aria-label="Pinned favorites">
         {favorites.map((app) => (
           <button class="favorite" type="button" data-favorite={app.name}>
-            <span class="fav-close" aria-hidden="true">×</span>
+            <span class="fav-close" data-unpin={app.name} aria-hidden="true">×</span>
             <img src={app.icon} alt="" width="32" height="32" />
             <span class="fav-name">{app.name}</span>
             <span class="fav-key">{app.shortcut}</span>
@@ -51,9 +240,13 @@ const favorites = apps
         ))}
       </div>
 
-      <div class="results" id="demo-results" aria-label="Search results"></div>
+      <div class="results" id="demo-results" aria-label="Search results" role="listbox"></div>
 
-      <div class="empty" id="demo-empty" hidden>No matching apps</div>
+      <div class="empty" id="demo-empty" hidden>
+        No matching apps — try <code>!g query</code> for web search
+      </div>
+
+      <div class="launch-toast" id="demo-toast" aria-live="polite" hidden></div>
     </div>
   </div>
 
@@ -68,13 +261,18 @@ const favorites = apps
   </noscript>
 </div>
 
-<script define:vars={{ favorites, apps }}>
+<script define:vars={{ apps, bangs, themes }}>
   const shell = document.querySelector('[data-demo]');
   const scaleEl = document.querySelector('[data-demo-scale]');
+  const launcher = document.getElementById('demo-launcher');
   const input = document.getElementById('demo-search');
   const results = document.getElementById('demo-results');
-  const favoritesEl = document.querySelector('.favorites');
+  const favoritesEl = shell.querySelector('.favorites');
   const empty = document.getElementById('demo-empty');
+  const toast = document.getElementById('demo-toast');
+  const gearBtn = document.getElementById('demo-gear');
+  const themePopover = document.getElementById('demo-theme-popover');
+
   const scopeAttr = shell
     .getAttributeNames()
     .find((name) => name.startsWith('data-astro-cid-'));
@@ -92,15 +290,71 @@ const favorites = apps
 
   let selected = 0;
   let visible = apps;
-  let launchTimer;
+  let activeBang = null;
+  let toastTimer;
+
+  function parseBang(raw) {
+    const trimmed = raw.trim();
+    let best = null;
+    for (const bang of bangs) {
+      if (trimmed.startsWith(bang.prefix)) {
+        const rest = trimmed.slice(bang.prefix.length);
+        if (rest.startsWith(' ') && rest.trim().length > 0) {
+          if (!best || bang.prefix.length > best.bang.prefix.length) {
+            best = { bang, query: rest.trim() };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  function showToast(message) {
+    clearTimeout(toastTimer);
+    toast.textContent = message;
+    toast.hidden = false;
+    toast.classList.add('visible');
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('visible');
+      setTimeout(() => {
+        toast.hidden = true;
+      }, 180);
+    }, 1500);
+  }
+
+  function applyTheme(themeId) {
+    const t = themes.find((item) => item.id === themeId) || themes[0];
+    launcher.style.setProperty('--l-bg', t.bg);
+    launcher.style.setProperty('--l-input', t.input);
+    launcher.style.setProperty('--l-surface', t.surface);
+    launcher.style.setProperty('--l-surface-hover', t.surfaceHover);
+    launcher.style.setProperty('--l-row-alt', t.rowAlt);
+    launcher.style.setProperty('--l-sel-bg', t.selBg);
+    launcher.style.setProperty('--l-fg', t.fg);
+    launcher.style.setProperty('--l-fg-strong', t.fgStrong);
+    launcher.style.setProperty('--l-muted', t.muted);
+    launcher.style.setProperty('--l-accent', t.accent);
+    launcher.style.setProperty('--l-star', t.star);
+    launcher.style.setProperty('--l-border', t.border);
+    launcher.style.setProperty('--l-scroll', t.scroll);
+
+    themePopover.querySelectorAll('[data-theme-opt]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.themeOpt === t.id);
+    });
+
+    window.dispatchEvent(new CustomEvent('popmax:theme-changed', { detail: { id: t.id, name: t.name } }));
+  }
 
   function renderFavorites() {
     const pinned = apps.filter((app) => app.favorite).slice(0, 6);
+    favoritesEl.hidden = pinned.length === 0;
+    results.style.top = pinned.length === 0 ? '54px' : '144px';
+
     favoritesEl.innerHTML = pinned
       .map(
         (app, i) => `
-        <button class="favorite" type="button" data-favorite="${app.name}" aria-label="Open ${app.name}">
-          <span class="fav-close" aria-hidden="true">×</span>
+        <button class="favorite" type="button" data-favorite="${app.name}" aria-label="Launch ${app.name}">
+          <span class="fav-close" data-unpin="${app.name}" title="Unpin ${app.name}" aria-label="Unpin ${app.name}">×</span>
           <img src="${app.icon}" alt="" width="32" height="32" />
           <span class="fav-name">${app.name}</span>
           <span class="fav-key">Ctrl+${i + 1}</span>
@@ -108,11 +362,16 @@ const favorites = apps
       )
       .join('');
 
+    favoritesEl.querySelectorAll('[data-unpin]').forEach((closeBtn) => {
+      closeBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        toggleFavorite(closeBtn.dataset.unpin);
+      });
+    });
+
     favoritesEl.querySelectorAll('[data-favorite]').forEach((button) => {
       button.addEventListener('click', () => {
-        input.value = button.dataset.favorite.split(' ')[0];
-        filter();
-        input.focus();
+        showToast(`Launching ${button.dataset.favorite}…`);
       });
     });
 
@@ -122,13 +381,43 @@ const favorites = apps
   function toggleFavorite(name) {
     const app = apps.find((item) => item.name === name);
     if (!app) return;
-    if (!app.favorite && apps.filter((item) => item.favorite).length >= 6) return;
+    if (!app.favorite && apps.filter((item) => item.favorite).length >= 6) {
+      showToast('Max 6 pinned favorites');
+      return;
+    }
     app.favorite = !app.favorite;
     render();
     renderFavorites();
   }
 
+  function escapeHtml(str) {
+    return str
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;');
+  }
+
   function render() {
+    if (activeBang) {
+      const { bang, query } = activeBang;
+      const previewUrl = bang.url.replace('{}', encodeURIComponent(query));
+      results.innerHTML = `
+        <div class="row selected bang-live-row" data-idx="0" role="option" aria-selected="true">
+          <span class="bang-pill">${escapeHtml(bang.prefix)}</span>
+          <div class="bang-copy">
+            <span class="row-name">Search ${escapeHtml(bang.name)} for: <strong>${escapeHtml(query)}</strong></span>
+            <span class="bang-url">${escapeHtml(previewUrl)}</span>
+          </div>
+          <span class="bang-enter">Enter ↵</span>
+        </div>`;
+      scopeDynamic();
+      empty.hidden = true;
+      results.hidden = false;
+      results.querySelector('.row')?.addEventListener('click', () => launch());
+      return;
+    }
+
     results.innerHTML = visible
       .map(
         (app, i) => `
@@ -143,6 +432,7 @@ const favorites = apps
       .join('');
 
     scopeDynamic();
+
     const active = results.querySelector('.row.selected');
     if (active) {
       const top = active.offsetTop;
@@ -152,6 +442,7 @@ const favorites = apps
         results.scrollTop = bottom - results.clientHeight;
       }
     }
+
     empty.hidden = visible.length > 0;
     results.hidden = visible.length === 0;
 
@@ -174,23 +465,38 @@ const favorites = apps
   }
 
   function launch() {
-    const row = results.querySelector('.row.selected');
-    if (!row) return;
-    const name = row.querySelector('.row-name');
-    if (!name || launchTimer) return;
-    const original = name.textContent;
-    name.textContent = 'Opening ' + original + '…';
-    launchTimer = setTimeout(() => {
-      name.textContent = original;
-      launchTimer = undefined;
-    }, 900);
+    if (activeBang) {
+      showToast(`Opening ${activeBang.bang.name}: "${activeBang.query}"`);
+      return;
+    }
+    const app = visible[selected];
+    if (!app) return;
+    showToast(`Launching ${app.name}…`);
   }
 
   function filter() {
-    const query = input.value.trim().toLowerCase();
+    const raw = input.value;
+    activeBang = parseBang(raw);
+    if (activeBang) {
+      selected = 0;
+      render();
+      return;
+    }
+
+    const query = raw.trim().toLowerCase();
     visible = query
-      ? apps.filter((app) => app.name.toLowerCase().includes(query))
+      ? apps.filter((app) => {
+          const name = app.name.toLowerCase();
+          if (name.includes(query)) return true;
+          // Simple fuzzy subsequence check matching PopMax feel
+          let qi = 0;
+          for (let i = 0; i < name.length && qi < query.length; i++) {
+            if (name[i] === query[qi]) qi++;
+          }
+          return qi === query.length;
+        })
       : apps;
+
     if (selected >= visible.length) selected = Math.max(0, visible.length - 1);
     render();
   }
@@ -199,18 +505,71 @@ const favorites = apps
   input.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      if (visible.length) selected = (selected + 1) % visible.length;
+      if (!activeBang && visible.length) selected = (selected + 1) % visible.length;
       render();
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      if (visible.length) selected = (selected - 1 + visible.length) % visible.length;
+      if (!activeBang && visible.length) selected = (selected - 1 + visible.length) % visible.length;
       render();
     } else if (event.key === 'Enter') {
       event.preventDefault();
       launch();
     } else if (event.key === 'Escape') {
       input.value = '';
+      themePopover.hidden = true;
+      gearBtn.setAttribute('aria-expanded', 'false');
       filter();
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
+      event.preventDefault();
+      if (!activeBang && visible[selected]) toggleFavorite(visible[selected].name);
+    } else if ((event.ctrlKey || event.metaKey) && /^[1-6]$/.test(event.key)) {
+      event.preventDefault();
+      const idx = Number(event.key) - 1;
+      const pinned = apps.filter((a) => a.favorite);
+      if (pinned[idx]) showToast(`Launching ${pinned[idx].name} (${event.key})…`);
+    }
+  });
+
+  gearBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const isHidden = themePopover.hidden;
+    themePopover.hidden = !isHidden;
+    gearBtn.setAttribute('aria-expanded', String(isHidden));
+  });
+
+  themePopover.querySelectorAll('[data-theme-opt]').forEach((btn) => {
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      applyTheme(btn.dataset.themeOpt);
+      themePopover.hidden = true;
+      gearBtn.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!themePopover.hidden && !event.target.closest('#demo-theme-popover') && !event.target.closest('#demo-gear')) {
+      themePopover.hidden = true;
+      gearBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  window.addEventListener('popmax:set-theme', (event) => {
+    if (event.detail?.id) applyTheme(event.detail.id);
+  });
+
+  window.addEventListener('popmax:set-query', (event) => {
+    if (typeof event.detail?.query === 'string') {
+      input.value = event.detail.query;
+      filter();
+      input.focus();
+    }
+  });
+
+  window.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      input.focus();
+      input.select();
     }
   });
 
@@ -220,6 +579,7 @@ const favorites = apps
   }
 
   new ResizeObserver(resize).observe(shell);
+  applyTheme('tokyo-night');
   render();
   renderFavorites();
   resize();
@@ -231,6 +591,7 @@ const favorites = apps
     width: 100%;
     aspect-ratio: 616 / 508;
     overflow: hidden;
+    border-radius: 14px;
   }
 
   .demo-scale {
@@ -243,40 +604,63 @@ const favorites = apps
   }
 
   .launcher {
+    --l-bg: #1a1b26;
+    --l-input: #1e212e;
+    --l-surface: #292e42;
+    --l-surface-hover: #2d3349;
+    --l-row-alt: #212434;
+    --l-sel-bg: #202641;
+    --l-fg: #c0caf5;
+    --l-fg-strong: #ffffff;
+    --l-muted: #565f89;
+    --l-accent: #7aa2f7;
+    --l-star: #e0af68;
+    --l-border: #292e42;
+    --l-scroll: #414868;
+
     position: absolute;
-    inset: 8px;
+    inset: 0;
     overflow: hidden;
-    border-radius: 12px;
-    background: #1a1b26;
-    color: #c0caf5;
+    border-radius: 14px;
+    background: var(--l-bg);
+    color: var(--l-fg);
     font-family: Inter, 'Segoe UI', sans-serif;
     font-size: 14px;
     line-height: 1.25;
     -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .search-bar-wrap {
+    position: relative;
+    padding: 10px 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   .search {
-    position: absolute;
-    top: 0;
-    left: 5px;
     display: flex;
     align-items: center;
-    width: 546px;
-    height: 34px;
-    padding: 0 8px;
-    border: 1px solid #7aa2f7;
-    border-radius: 6px;
-    background: #1e212e;
+    flex: 1;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--l-accent);
+    border-radius: 8px;
+    background: var(--l-input);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--l-accent) 18%, transparent);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
   }
 
   .search svg {
     width: 16px;
     height: 16px;
-    margin-right: 4px;
+    margin-right: 8px;
     fill: none;
-    stroke: #7aa2f7;
-    stroke-width: 1.8;
+    stroke: var(--l-accent);
+    stroke-width: 1.9;
     stroke-linecap: round;
+    flex-shrink: 0;
   }
 
   .search input {
@@ -285,52 +669,141 @@ const favorites = apps
     border: 0;
     outline: 0;
     background: transparent;
-    color: #c0caf5;
+    color: var(--l-fg);
     font: inherit;
-    font-size: 13px;
-    caret-color: #7aa2f7;
+    font-size: 13.5px;
+    caret-color: var(--l-accent);
   }
 
   .search input::placeholder {
-    color: #565f89;
+    color: var(--l-muted);
   }
 
   .search-hint {
     margin-left: auto;
-    padding-left: 12px;
-    color: #565f89;
-    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--l-surface) 75%, transparent);
+    color: var(--l-muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    flex-shrink: 0;
   }
 
   .gear {
-    position: absolute;
-    top: 3px;
-    left: 562px;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
     padding: 0;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: #8087a6;
-    cursor: default;
+    border: 1px solid var(--l-border);
+    border-radius: 8px;
+    background: var(--l-surface);
+    color: var(--l-fg);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .gear:hover {
+    background: var(--l-surface-hover);
+    border-color: var(--l-accent);
   }
 
   .gear svg {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.6;
+    stroke-width: 1.7;
     stroke-linecap: round;
+  }
+
+  .theme-popover {
+    position: absolute;
+    top: 52px;
+    right: 10px;
+    z-index: 30;
+    width: 204px;
+    padding: 8px;
+    border: 1px solid var(--l-border);
+    border-radius: 10px;
+    background: var(--l-bg);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  }
+
+  .theme-popover-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--l-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .theme-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--l-accent);
+  }
+
+  .theme-popover-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .theme-opt {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--l-fg);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .theme-opt:hover {
+    background: var(--l-surface);
+  }
+
+  .theme-opt.active {
+    background: var(--l-sel-bg);
+    color: var(--l-fg-strong);
+    box-shadow: inset 0 0 0 1px var(--l-accent);
+  }
+
+  .theme-dot {
+    display: grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 999px;
+    border: 1.5px solid;
+    flex-shrink: 0;
+  }
+
+  .theme-dot i {
+    display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
   }
 
   .favorites {
     position: absolute;
-    top: 42px;
-    left: 8px;
+    top: 54px;
+    left: 10px;
+    right: 10px;
     display: flex;
     gap: 8px;
   }
@@ -341,33 +814,47 @@ const favorites = apps
     flex-direction: column;
     align-items: center;
     width: 92px;
-    height: 86px;
+    height: 82px;
     padding: 10px 6px 8px;
-    border: 0;
-    border-radius: 8px;
-    background: #292e42;
-    color: #c0caf5;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: var(--l-surface);
+    color: var(--l-fg);
     font: inherit;
     cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
   }
 
   .favorite:hover {
-    background: #2d3349;
+    background: var(--l-surface-hover);
+    border-color: color-mix(in srgb, var(--l-accent) 45%, transparent);
+    transform: translateY(-1px);
   }
 
   .fav-close {
     position: absolute;
     top: 4px;
-    right: 7px;
-    color: #8087a6;
+    right: 6px;
+    width: 16px;
+    height: 16px;
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    color: var(--l-muted);
     font-size: 13px;
     line-height: 1;
   }
 
+  .fav-close:hover {
+    background: color-mix(in srgb, var(--l-fg) 12%, transparent);
+    color: var(--l-fg-strong);
+  }
+
   .favorite img {
-    width: 32px;
-    height: 32px;
-    margin-bottom: 7px;
+    width: 30px;
+    height: 30px;
+    margin-bottom: 6px;
+    border-radius: 6px;
   }
 
   .fav-name {
@@ -381,25 +868,26 @@ const favorites = apps
 
   .fav-key {
     margin-top: 2px;
-    color: #565f89;
-    font-size: 10px;
+    color: var(--l-muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
   }
 
   .results {
     position: absolute;
     top: 144px;
-    right: 8px;
-    left: 8px;
-    bottom: 8px;
+    right: 10px;
+    left: 10px;
+    bottom: 10px;
     overflow-x: hidden;
     overflow-y: auto;
-    padding-right: 6px;
-    scrollbar-color: #414868 transparent;
+    padding-right: 4px;
+    scrollbar-color: var(--l-scroll) transparent;
     scrollbar-width: thin;
   }
 
   .results::-webkit-scrollbar {
-    width: 6px;
+    width: 5px;
   }
 
   .results::-webkit-scrollbar-track {
@@ -408,87 +896,128 @@ const favorites = apps
 
   .results::-webkit-scrollbar-thumb {
     border-radius: 3px;
-    background: #414868;
+    background: var(--l-scroll);
   }
 
   .row {
     display: flex;
     align-items: center;
     height: 48px;
-    margin-bottom: 8px;
-    padding: 0 10px;
-    border-radius: 8px;
-    background: #292e42;
+    margin-bottom: 7px;
+    padding: 0 11px;
+    border-radius: 9px;
+    background: var(--l-surface);
     cursor: pointer;
+    transition: background-color 0.12s ease;
   }
 
-  .row[data-idx='0'] {
-    background: #1a1b26;
+  .row:nth-child(even) {
+    background: var(--l-row-alt);
   }
 
-  .row[data-idx='1'] {
-    background: #212434;
+  .row:hover {
+    background: var(--l-surface-hover);
   }
 
   .row.selected {
-    background: #202641;
+    background: var(--l-sel-bg);
     box-shadow:
-      inset 0 0 0 1px #7aa2f7,
-      inset 3px 0 0 #7aa2f7;
+      inset 0 0 0 1px var(--l-accent),
+      inset 3px 0 0 var(--l-accent);
   }
 
   .row.selected .row-name {
-    color: #ffffff;
+    color: var(--l-fg-strong);
   }
 
   .row img {
-    width: 32px;
-    height: 32px;
-    margin-right: 14px;
+    width: 30px;
+    height: 30px;
+    margin-right: 13px;
+    border-radius: 6px;
     flex-shrink: 0;
   }
 
   .row-name {
     overflow: hidden;
-    font-size: 14px;
+    font-size: 13.5px;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .bang-live-row {
+    height: 58px;
+    gap: 12px;
+  }
+
+  .bang-pill {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--l-accent);
+    color: var(--l-bg);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .bang-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .bang-url {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: var(--l-muted);
+  }
+
+  .bang-enter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--l-accent);
+    flex-shrink: 0;
   }
 
   .row-star {
     display: grid;
     place-items: center;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     margin-left: auto;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: 6px;
     background: transparent;
-    color: #b3bce4;
+    color: var(--l-muted);
     cursor: pointer;
   }
 
   .row-star:hover {
-    background: #7aa2f722;
-    color: #e0af68;
+    background: color-mix(in srgb, var(--l-accent) 16%, transparent);
+    color: var(--l-star);
   }
 
   .row-star.pinned {
-    color: #e0af68;
-  }
-
-  .row-star.pinned:hover {
-    background: #e0af6822;
-    color: #f0c98a;
+    color: var(--l-star);
   }
 
   .row-star svg {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.6;
+    stroke-width: 1.65;
     stroke-linejoin: round;
   }
 
@@ -498,26 +1027,52 @@ const favorites = apps
 
   .empty {
     position: absolute;
-    top: 170px;
-    left: 0;
-    right: 0;
-    color: #565f89;
+    top: 210px;
+    left: 20px;
+    right: 20px;
+    color: var(--l-muted);
     font-size: 13px;
     text-align: center;
   }
 
-  .noscript-shot {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+  .empty code {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--l-surface);
+    color: var(--l-accent);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .favorite,
-    .row {
-      transition: background-color 0.12s ease;
-    }
+  .launch-toast {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%) translateY(6px);
+    padding: 7px 14px;
+    border: 1px solid var(--l-accent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--l-bg) 92%, black);
+    color: var(--l-fg-strong);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+    white-space: nowrap;
+  }
+
+  .launch-toast.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .noscript-shot {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 </style>
