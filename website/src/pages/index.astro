@@ -19,14 +19,14 @@ const bangs = [
 ];
 
 const featuredThemes = [
-  { id: 'tokyo-night', name: 'Tokyo Night', mode: 'Dark', bg: '#1a1b26', surface: '#292e42', fg: '#c0caf5', accent: '#7aa2f7', star: '#e0af68' },
-  { id: 'catppuccin-mocha', name: 'Catppuccin Mocha', mode: 'Dark', bg: '#181825', surface: '#302d41', fg: '#cdd6f4', accent: '#cba6f7', star: '#f9e2af' },
-  { id: 'gruvbox-dark', name: 'Gruvbox Dark', mode: 'Dark', bg: '#1d2021', surface: '#282828', fg: '#ebdbb2', accent: '#d79921', star: '#fabd2f' },
-  { id: 'everforest-dark', name: 'Everforest Dark', mode: 'Dark', bg: '#262e34', surface: '#2e383b', fg: '#d3c6aa', accent: '#a7c080', star: '#dbbc7f' },
-  { id: 'ayu-dark', name: 'Ayu Dark', mode: 'Dark', bg: '#0d1016', surface: '#1f2127', fg: '#b3b1ad', accent: '#ffb454', star: '#ffb454' },
-  { id: 'matrix', name: 'Matrix', mode: 'Dark', bg: '#020d02', surface: '#061c06', fg: '#88ff88', accent: '#00ff55', star: '#ffea00' },
-  { id: 'catppuccin-latte', name: 'Catppuccin Latte', mode: 'Light', bg: '#e5e9ef', surface: '#dce0e8', fg: '#4c4f69', accent: '#7287fd', star: '#df8e1d' },
-  { id: 'solarized-dark', name: 'Solarized Dark', mode: 'Dark', bg: '#002b36', surface: '#073642', fg: '#eee8d5', accent: '#2aa198', star: '#b58900' },
+  { id: 'tokyo-night', name: 'Tokyo Night', mode: 'Dark', bg: '#1a1b26', titleBar: '#161720', surface: '#292e42', fg: '#c0caf5', accent: '#7aa2f7', star: '#e0af68' },
+  { id: 'catppuccin-mocha', name: 'Catppuccin Mocha', mode: 'Dark', bg: '#181825', titleBar: '#11111b', surface: '#302d41', fg: '#cdd6f4', accent: '#89b4fa', star: '#f9e2af' },
+  { id: 'gruvbox-dark', name: 'Gruvbox Dark', mode: 'Dark', bg: '#1d2021', titleBar: '#252525', surface: '#282828', fg: '#ebdbb2', accent: '#d79921', star: '#fabd2f' },
+  { id: 'everforest-dark', name: 'Everforest Dark', mode: 'Dark', bg: '#262e34', titleBar: '#1f262b', surface: '#2e383b', fg: '#d3c6aa', accent: '#e69875', star: '#dbbc7f' },
+  { id: 'ayu-dark', name: 'Ayu Dark', mode: 'Dark', bg: '#0d1016', titleBar: '#0a0c11', surface: '#1f2127', fg: '#b3b1ad', accent: '#ffb454', star: '#ffb454' },
+  { id: 'matrix', name: 'Matrix', mode: 'Dark', bg: '#020d02', titleBar: '#010801', surface: '#061d06', fg: '#88ff88', accent: '#00ff00', star: '#ffea00' },
+  { id: 'catppuccin-latte', name: 'Catppuccin Latte', mode: 'Light', bg: '#e5e9ef', titleBar: '#dce0e8', surface: '#dce0e8', fg: '#4c4f69', accent: '#7287fd', star: '#df8e1d' },
+  { id: 'solarized-dark', name: 'Solarized Dark', mode: 'Dark', bg: '#002b36', titleBar: '#00232c', surface: '#073642', fg: '#fdf6e3', accent: '#2aa198', star: '#b58900' },
 ];
 
 const moreThemeNames = [
@@ -48,19 +48,20 @@ const moreThemeNames = [
 
 const shortcuts = [
   { keys: ['Alt', 'Space'], action: 'Summon or hide PopMax from anywhere' },
-  { keys: ['Type'], action: 'Fuzzy-filter Start Menu apps as you type' },
-  { keys: ['↑', '↓'], action: 'Move selection through the list' },
-  { keys: ['Enter'], action: 'Launch the selected app or bang search' },
+  { keys: ['Type'], action: 'Fuzzy-filter apps, commands, or !bangs' },
+  { keys: ['↑', '↓'], action: 'Navigate results or live-preview themes' },
+  { keys: ['Enter'], action: 'Launch app, run bang search, or apply theme' },
   { keys: ['Ctrl', 'D'], action: 'Pin or unpin the selected app' },
-  { keys: ['Ctrl', '1–6'], action: 'Instant-launch a pinned favorite' },
+  { keys: ['Ctrl', '1–6'], action: 'Instant-launch a pinned favorite (^1–^6)' },
+  { keys: ['Ctrl', 'T'], action: 'Toggle live Theme Switcher mode' },
   { keys: ['Ctrl', 'K'], action: 'Jump focus back to the search input' },
-  { keys: ['Esc'], action: 'Dismiss PopMax back to the tray' },
+  { keys: ['Esc'], action: 'Cancel theme preview or hide PopMax' },
 ];
 
 const quickPrompts = [
+  { label: '! bangs', query: '!' },
   { label: '!g rust async', query: '!g rust async' },
   { label: '!gh popmax', query: '!gh popmax' },
-  { label: '!y lofi', query: '!y lofi' },
   { label: 'zed', query: 'zed' },
 ];
 ---
@@ -162,6 +163,9 @@ const quickPrompts = [
                   {item.label}
                 </button>
               ))}
+              <button type="button" class="prompt-chip" data-open-themes>
+                Ctrl+T Themes
+              </button>
               <button type="button" class="prompt-chip prompt-reset" data-try-query="">
                 Clear
               </button>
@@ -242,36 +246,39 @@ const quickPrompts = [
           <article class="card">
             <div class="card-top">
               <span class="card-icon"><Icon name="star" size={20} /></span>
-              <span class="card-badge">Ctrl+1–6</span>
+              <span class="card-badge">^1 – ^6</span>
             </div>
-            <h3>Favorites on speed dial</h3>
+            <h3>Compact favorites strip</h3>
             <p>
-              Pin up to six go-to apps with <code>Ctrl+D</code> and launch them instantly from
-              the top bar or with <code>Ctrl+1</code> through <code>Ctrl+6</code>.
+              Pin up to six daily apps with <code>Ctrl+D</code> into a sleek top strip. Launch
+              instantly with <code>Ctrl+1</code> through <code>Ctrl+6</code>, or hover any pill to
+              unpin.
             </p>
           </article>
 
           <article class="card">
             <div class="card-top">
               <span class="card-icon"><Icon name="zap" size={20} /></span>
-              <span class="card-badge">9 built-in</span>
+              <span class="card-badge">! autocomplete</span>
             </div>
-            <h3>Instant bang shortcuts</h3>
+            <h3>Live bang shortcuts &amp; hints</h3>
             <p>
-              Type <code>!g</code>, <code>!y</code>, <code>!gh</code>, or six more prefixes to
-              turn PopMax into a direct web search bar without touching your browser first.
+              Type <code>!</code> to browse all nine built-in bangs inline, or prefix queries with
+              <code>!g</code>, <code>!y</code>, or <code>!gh</code>. Empty searches also offer
+              one-click Google fallback.
             </p>
           </article>
 
           <article class="card">
             <div class="card-top">
               <span class="card-icon"><Icon name="palette" size={20} /></span>
-              <span class="card-badge">21 packs</span>
+              <span class="card-badge">Ctrl+T · 21 packs</span>
             </div>
-            <h3>Built-in theme switcher</h3>
+            <h3>Live-preview theme switcher</h3>
             <p>
-              Switch live between Tokyo Night, Catppuccin, Gruvbox, Everforest, Solarized,
-              Matrix, and more. Your choice persists automatically across sessions.
+              Hit <code>Ctrl+T</code> to arrow through Tokyo Night, Catppuccin, Gruvbox,
+              Everforest, and 17 more packs with instant live preview — press <code>Enter</code> to
+              save or <code>Esc</code> to roll back.
             </p>
           </article>
 
@@ -305,38 +312,52 @@ const quickPrompts = [
 
         <div class="bangs-grid">
           <div class="bang-console">
-            <div class="console-header">
-              <span class="console-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="console-title">PopMax · Bang Preview</span>
+            <div class="console-cmd-header">
+              <span class="console-search-ic" aria-hidden="true"><Icon name="search" size={16} /></span>
+              <span class="console-bang-chip">
+                <span class="console-prefix" id="bang-preview-prefix">!g</span>
+                <span class="console-chip-name" id="bang-preview-chip-name">Google</span>
+              </span>
+              <span class="console-query" id="bang-preview-query">rust async await</span>
+              <span class="console-caret" aria-hidden="true"></span>
               <button type="button" class="console-try-btn" id="bang-try-in-hero">
-                Try in demo ↑
+                Try live ↑
               </button>
             </div>
 
-            <div class="console-input">
-              <span class="console-prompt">›</span>
-              <span class="console-prefix" id="bang-preview-prefix">!g</span>
-              <span class="console-query" id="bang-preview-query">rust async await</span>
-              <span class="console-caret" aria-hidden="true"></span>
-            </div>
-
-            <div class="console-result">
-              <span class="console-badge" id="bang-preview-badge">!g</span>
-              <div class="console-result-copy">
-                <div class="console-result-title" id="bang-preview-title">
-                  Search Google for: rust async await
-                </div>
-                <div class="console-result-url" id="bang-preview-url">
-                  https://google.com/search?q=rust%20async%20await
-                </div>
+            <div class="console-body">
+              <div class="console-sec-head">
+                <span>WEB SEARCH</span>
+                <span>1 item</span>
               </div>
-              <span class="console-enter">Enter ↵</span>
+
+              <div class="console-result">
+                <span class="console-accent-pill" aria-hidden="true"></span>
+                <span class="console-badge" id="bang-preview-badge">!g</span>
+                <div class="console-result-copy">
+                  <div class="console-result-title" id="bang-preview-title">
+                    Search Google for "rust async await"
+                  </div>
+                  <div class="console-result-url" id="bang-preview-url">
+                    https://google.com/search?q=rust%20async%20await
+                  </div>
+                </div>
+                <span class="console-kind">Web Search</span>
+                <span class="console-ret">↵</span>
+              </div>
             </div>
 
-            <p class="console-foot">
-              Virtual search rows appear live as you type. Hit <kbd class="kbd">Enter</kbd> to
-              open directly in your default browser.
-            </p>
+            <div class="console-cmd-footer">
+              <span class="console-foot-left">
+                <i class="console-dot" aria-hidden="true"></i>
+                <strong>PopMax</strong>
+                <span class="console-sep">·</span>
+                <span>Type <code>!</code> to see all hints</span>
+              </span>
+              <span class="console-foot-right">
+                <kbd class="kbd">↵</kbd> Open
+              </span>
+            </div>
           </div>
 
           <div class="bang-cards" role="list">
@@ -378,20 +399,26 @@ const quickPrompts = [
               data-theme-card={t.id}
             >
               <div class="theme-mini" style={`background:${t.bg};border-color:${t.surface}`}>
-                <div class="theme-mini-input" style={`background:${t.surface};border-color:${t.accent}`}>
+                <div class="theme-mini-header" style={`border-color:${t.surface}`}>
                   <span style={`background:${t.accent}`}></span>
                   <i style={`background:${t.fg};opacity:0.45`}></i>
+                  <em style={`background:${t.surface}`}></em>
                 </div>
                 <div class="theme-mini-rows">
-                  <div class="theme-mini-row active" style={`background:${t.surface};box-shadow:inset 2px 0 0 ${t.accent}`}>
+                  <div class="theme-mini-row active" style={`background:${t.surface}`}>
+                    <span class="mini-bar" style={`background:${t.accent}`}></span>
                     <span class="mini-sq" style={`background:${t.accent}`}></span>
                     <span class="mini-line" style={`background:${t.fg}`}></span>
                     <span class="mini-star" style={`background:${t.star}`}></span>
                   </div>
-                  <div class="theme-mini-row" style={`background:${t.bg}`}>
+                  <div class="theme-mini-row" style={`background:transparent`}>
                     <span class="mini-sq" style={`background:${t.fg};opacity:0.35`}></span>
                     <span class="mini-line short" style={`background:${t.fg};opacity:0.55`}></span>
                   </div>
+                </div>
+                <div class="theme-mini-footer" style={`background:${t.titleBar};border-color:${t.surface}`}>
+                  <span style={`background:${t.accent}`}></span>
+                  <i style={`background:${t.fg};opacity:0.35`}></i>
                 </div>
               </div>
               <div class="theme-card-meta">
@@ -585,6 +612,10 @@ const quickPrompts = [
       });
     });
 
+    document.querySelector('[data-open-themes]')?.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('popmax:open-themes'));
+    });
+
     // Hero theme pills & Themes gallery cards synced with LauncherDemo
     const syncActiveThemeUI = (themeId: string) => {
       document.querySelectorAll<HTMLButtonElement>('[data-demo-theme]').forEach((btn) => {
@@ -619,6 +650,7 @@ const quickPrompts = [
     // Interactive Bang Explorer
     let activeBangFullQuery = '!g rust async await';
     const bangPrefixEl = document.getElementById('bang-preview-prefix');
+    const bangChipNameEl = document.getElementById('bang-preview-chip-name');
     const bangQueryEl = document.getElementById('bang-preview-query');
     const bangBadgeEl = document.getElementById('bang-preview-badge');
     const bangTitleEl = document.getElementById('bang-preview-title');
@@ -635,9 +667,10 @@ const quickPrompts = [
         activeBangFullQuery = `${prefix} ${query}`;
 
         if (bangPrefixEl) bangPrefixEl.textContent = prefix;
+        if (bangChipNameEl) bangChipNameEl.textContent = name;
         if (bangQueryEl) bangQueryEl.textContent = query;
         if (bangBadgeEl) bangBadgeEl.textContent = prefix;
-        if (bangTitleEl) bangTitleEl.textContent = `Search ${name} for: ${query}`;
+        if (bangTitleEl) bangTitleEl.textContent = `Search ${name} for "${query}"`;
         if (bangUrlEl) bangUrlEl.textContent = url;
       });
     });
