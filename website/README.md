@@ -22,19 +22,22 @@ build scripts, so no extra setup is needed after cloning.
 website/
 ├── public/
 │   ├── demo/                    # real app icons used by the interactive demo
+│   ├── _headers                 # Cloudflare security and cache headers
 │   ├── favicon.ico              # multi-size app icon (ICO)
 │   ├── favicon.svg              # vector app icon (SVG)
+│   ├── og-image.png             # 1200x630 Open Graph / Twitter social card
 │   ├── popmax-icon.png          # 256px PNG app icon
 │   ├── popmax-logo.svg          # vector brand mark used in the navbar & footer
-│   └── popmax-screenshot.png    # real screenshot, used as a no-JS fallback
+│   ├── popmax-screenshot.png    # 680x500 command palette screenshot (no-JS fallback)
+│   └── robots.txt               # crawler rules
 ├── src/
 │   ├── components/
 │   │   ├── Icon.astro           # inline SVG icon set
 │   │   └── LauncherDemo.astro   # HTML/CSS replica of the launcher
-
 │   ├── layouts/
 │   │   └── Layout.astro         # document head, fonts, metadata
 │   ├── pages/
+│   │   ├── 404.astro            # custom dark 404 page
 │   │   └── index.astro          # the landing page
 │   └── styles/
 │       └── global.css           # design tokens and all page styles
@@ -58,22 +61,21 @@ website/
   (`!g`, `!y`, `!gh`, etc.); arrows, Enter, `Ctrl+D`, `Ctrl+1–6`, and Escape
   work, and the gear icon or theme cards switch between real PopMax themes live.
   The static screenshot is kept as a no-JavaScript fallback and for OG metadata.
-## Deploying to Cloudflare Pages
+## Deploying to Cloudflare Workers Static Assets
 
-Configure the Pages project with:
+The static output in `dist/` is deployed to Cloudflare Workers Static Assets
+(`https://popmax.khaledtf19.workers.dev`) with `not_found_handling: "404-page"`
+and `public/_headers` applied for security headers and immutable `/_astro/*`
+caching.
+
+To connect GitHub auto-deploys in Cloudflare Workers Builds:
 
 | Setting | Value |
 | --- | --- |
 | Root directory | `website` |
 | Build command | `pnpm build` |
-| Output directory | `dist` |
-| Node version | 22 |
-
-The `packageManager` field pins pnpm to `12.11.2`; Cloudflare Pages honours it,
-or set `PNPM_VERSION=12.11.2` as a build environment variable.
-
-`public/_headers` is copied into `dist/` and adds basic security headers. The
-site is rooted at `/`, so no Astro `base` is configured.
+| Assets directory | `dist` |
+| Node version | `22` (`PNPM_VERSION=12.11.2`) |
 
 The GPUI-to-WASM demo is built in `../crates/popmax-web` but is intentionally
 not deployed yet. To ship it later, add `src/pages/demo.astro`, copy the

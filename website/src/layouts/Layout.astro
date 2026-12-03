@@ -11,7 +11,9 @@ const {
   description = 'A fast, keyboard-first Windows application launcher built with Rust and GPUI. Search your Start Menu, use bang shortcuts, switch across 21 theme packs, and pin favorites.',
 } = Astro.props;
 
-const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : Astro.url;
+const base = Astro.site ?? Astro.url;
+const canonical = new URL(Astro.url.pathname, base).toString();
+const ogImage = new URL('/og-image.png', base).toString();
 ---
 
 <!doctype html>
@@ -28,10 +30,18 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : Astro.u
     <link rel="apple-touch-icon" href="/popmax-icon.png" />
 
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PopMax" />
+    <meta property="og:url" content={canonical} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content="/popmax-screenshot.png" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
     <meta name="theme-color" content="#0b0d14" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
