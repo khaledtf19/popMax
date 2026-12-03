@@ -22,17 +22,22 @@ build scripts, so no extra setup is needed after cloning.
 website/
 ├── public/
 │   ├── demo/                    # real app icons used by the interactive demo
-│   ├── favicon.ico              # app icon
-│   ├── popmax-icon.png          # app icon used in the brand
-│   └── popmax-screenshot.png    # real screenshot, used as a no-JS fallback
+│   ├── _headers                 # Cloudflare security and cache headers
+│   ├── favicon.ico              # multi-size app icon (ICO)
+│   ├── favicon.svg              # vector app icon (SVG)
+│   ├── og-image.png             # 1200x630 Open Graph / Twitter social card
+│   ├── popmax-icon.png          # 256px PNG app icon
+│   ├── popmax-logo.svg          # vector brand mark used in the navbar & footer
+│   ├── popmax-screenshot.png    # 680x500 command palette screenshot (no-JS fallback)
+│   └── robots.txt               # crawler rules
 ├── src/
 │   ├── components/
 │   │   ├── Icon.astro           # inline SVG icon set
 │   │   └── LauncherDemo.astro   # HTML/CSS replica of the launcher
-
 │   ├── layouts/
 │   │   └── Layout.astro         # document head, fonts, metadata
 │   ├── pages/
+│   │   ├── 404.astro            # custom dark 404 page
 │   │   └── index.astro          # the landing page
 │   └── styles/
 │       └── global.css           # design tokens and all page styles
@@ -47,30 +52,30 @@ website/
 - **Copy and links** live in the frontmatter of `src/pages/index.astro`
   (`repo`, `releases`, `features`, `bangs`, `shortcuts`).
 - **Colors and spacing** are CSS custom properties at the top of
-  `src/styles/global.css`. The palette is a warm paper-and-ink scheme with a
-  single violet accent.
+  `src/styles/global.css`. The palette is a dark Tokyo Night developer theme
+  matching PopMax’s default appearance (`#0b0d14` canvas, `#7aa2f7` periwinkle
+  and `#7dcfff` cyan accents).
 - **Interactive demo** — `src/components/LauncherDemo.astro` recreates the
-  launcher in HTML/CSS/JS with the real Tokyo Night colors and app icons from
-  `public/demo/`. Typing filters the list; arrows, Enter and Escape work, and
-  the results scroll when there are more apps than fit. Click a star to add or
-  remove any app from the favorites row (up to six); starred apps are highlighted.
+  launcher in HTML/CSS/JS with real theme palettes and app icons from
+  `public/demo/`. Typing fuzzy-filters apps or previews live bang shortcuts
+  (`!g`, `!y`, `!gh`, etc.); arrows, Enter, `Ctrl+D`, `Ctrl+1–6`, and Escape
+  work, and the gear icon or theme cards switch between real PopMax themes live.
   The static screenshot is kept as a no-JavaScript fallback and for OG metadata.
-## Deploying to Cloudflare Pages
+## Deploying to Cloudflare Workers Static Assets
 
-Configure the Pages project with:
+The static output in `dist/` is deployed to Cloudflare Workers Static Assets
+(`https://popmax.khaledtf19.workers.dev`) with `not_found_handling: "404-page"`
+and `public/_headers` applied for security headers and immutable `/_astro/*`
+caching.
+
+To connect GitHub auto-deploys in Cloudflare Workers Builds:
 
 | Setting | Value |
 | --- | --- |
 | Root directory | `website` |
 | Build command | `pnpm build` |
-| Output directory | `dist` |
-| Node version | 22 |
-
-The `packageManager` field pins pnpm to `12.11.2`; Cloudflare Pages honours it,
-or set `PNPM_VERSION=12.11.2` as a build environment variable.
-
-`public/_headers` is copied into `dist/` and adds basic security headers. The
-site is rooted at `/`, so no Astro `base` is configured.
+| Assets directory | `dist` |
+| Node version | `22` (`PNPM_VERSION=12.11.2`) |
 
 The GPUI-to-WASM demo is built in `../crates/popmax-web` but is intentionally
 not deployed yet. To ship it later, add `src/pages/demo.astro`, copy the

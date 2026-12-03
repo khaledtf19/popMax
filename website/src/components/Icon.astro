@@ -5,7 +5,7 @@ interface Props {
   class?: string;
 }
 
-const { name, size = 24, class: className = '' } = Astro.props;
+const { name, size = 20, class: className = '' } = Astro.props;
 ---
 
 <svg
@@ -67,7 +67,9 @@ const { name, size = 24, class: className = '' } = Astro.props;
     </>
   )}
   {name === 'arrow-right' && <path d="M4 12h15M13 6l6 6-6 6" />}
+  {name === 'arrow-up-right' && <path d="M7 17 17 7M8 7h9v9" />}
   {name === 'menu' && <path d="M4 7h16M4 12h16M4 17h16" />}
+  {name === 'close' && <path d="M6 6l12 12M18 6 6 18" />}
   {name === 'sparkles' && (
     <>
       <path d="M12 3.5 13.6 8 18 9.6 13.6 11.2 12 15.7 10.4 11.2 6 9.6 10.4 8 12 3.5Z" />
@@ -84,6 +86,19 @@ const { name, size = 24, class: className = '' } = Astro.props;
     </>
   )}
   {name === 'check' && <path d="m4.5 12.5 5 5 10-11" />}
+  {name === 'copy' && (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </>
+  )}
+  {name === 'windows' && (
+    <path
+      fill="currentColor"
+      stroke="none"
+      d="M3 5.55 10.55 4.5v7.1H3V5.55Zm8.45-1.18L21 3v8.6h-9.55V4.37ZM3 12.4h7.55v7.1L3 18.45V12.4Zm8.45 0H21V21l-9.55-1.37V12.4Z"
+    />
+  )}
   {name === 'github' && (
     <path
       fill="currentColor"

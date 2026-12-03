@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "PopMax"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "embed-resource 2.5.2",
  "popmax-core",
@@ -5082,7 +5082,7 @@ dependencies = [
 
 [[package]]
 name = "popmax-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nucleo",
  "serde",
@@ -5092,7 +5092,7 @@ dependencies = [
 
 [[package]]
 name = "popmax-platform-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "popmax-core",
  "web-sys",
@@ -5100,7 +5100,7 @@ dependencies = [
 
 [[package]]
 name = "popmax-platform-windows"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -5119,7 +5119,7 @@ dependencies = [
 
 [[package]]
 name = "popmax-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "crossbeam-channel",
  "gpui-kit",
@@ -5128,7 +5128,7 @@ dependencies = [
 
 [[package]]
 name = "popmax-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "console_error_panic_hook",
  "gpui-kit",
