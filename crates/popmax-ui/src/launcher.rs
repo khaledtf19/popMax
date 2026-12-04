@@ -1,8 +1,10 @@
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use crate::components::list::{ActivateItemEvent, FallbackWebSearchEvent, ToggleFavoriteEvent};
 use crate::components::{fav::Fav, list::LauncherList};
+use crate::load_themes::InitialConfig;
 use crate::platform;
 use gpui_kit::component::{
     ActiveTheme, Icon, IconName, Theme, ThemeRegistry, h_flex,
@@ -11,16 +13,15 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use popmax_core::HotkeyEvent;
-use popmax_core::{Item, Kind};
+use popmax_core::{HotkeyEvent, Item, Kind, RunCommand, ScanEntry};
 
 pub struct LauncherState {
     input: Entity<InputState>,
     list: Entity<LauncherList>,
     fav: Entity<Fav>,
     is_visible: bool,
-    apps: Vec<Item>,
-    themes: Vec<Item>,
+    apps: Arc<Vec<Item>>,
+    themes: Arc<Vec<Item>>,
     mode: LauncherMode,
     active_theme_name: String,
     preview_rollback_theme: Option<String>,
@@ -49,7 +50,7 @@ impl LauncherState {
     pub fn new(
         window: &mut Window,
         cx: &mut Context<Self>,
-        hotkey_rx: crossbeam_channel::Receiver<HotkeyEvent>,
+        hotkey_rx: async_channel::Receiver<HotkeyEvent>,
     ) -> Self {
         Self::build(window, cx, Some(hotkey_rx))
     }
@@ -63,7 +64,7 @@ impl LauncherState {
     fn build(
         window: &mut Window,
         cx: &mut Context<Self>,
-        hotkey_rx: Option<crossbeam_channel::Receiver<HotkeyEvent>>,
+        hotkey_rx: Option<async_channel::Receiver<HotkeyEvent>>,
     ) -> Self {
         let input = cx.new(|cx| {
             let input =
@@ -73,43 +74,37 @@ impl LauncherState {
         });
 
         let is_visible = true;
-        let active_theme_name = platform().load_config().theme;
+        let active_theme_name = cx
+            .try_global::<InitialConfig>()
+            .map(|cfg| cfg.0.theme.clone())
+            .unwrap_or_else(|| platform().load_config().theme);
 
-        // Phase 1 — fast: scan app names only, show list immediately with placeholder icons.
-        let scan_entries = Arc::new(platform().scan());
-        let mut apps: Vec<Item> = scan_entries
-            .iter()
-            .map(|e| Item {
-                icon_path: None,
-                ..e.item.clone()
-            })
-            .collect();
-
-        apps.push(Item {
-            id: "command:theme_switcher".to_string(),
-            name: "Theme Switcher".to_string(),
-            kind: Kind::Command,
-            icon_path: None,
-            running_command: None,
-        });
+        // Phase 1 — instant: paint immediately from the cached scan (with any
+        // already-cached icon paths pre-populated), never blocking frame 1 on
+        // Start Menu / registry traversal.
+        let cached_entries = platform().load_cached_scan();
+        let has_cache = cached_entries.is_some();
+        let apps = Arc::new(build_apps_list(cached_entries.as_deref().unwrap_or(&[])));
 
         let mut theme_names: Vec<SharedString> =
             ThemeRegistry::global(cx).themes().keys().cloned().collect();
         theme_names.sort();
 
-        let themes: Vec<Item> = theme_names
-            .into_iter()
-            .map(|name| Item {
-                id: format!("theme:{name}"),
-                name: name.to_string(),
-                kind: Kind::Command,
-                icon_path: None,
-                running_command: None,
-            })
-            .collect();
+        let themes = Arc::new(
+            theme_names
+                .into_iter()
+                .map(|name| Item {
+                    id: format!("theme:{name}"),
+                    name: name.to_string(),
+                    kind: Kind::Command,
+                    icon_path: None,
+                    running_command: None,
+                })
+                .collect::<Vec<_>>(),
+        );
 
         let fav = cx.new(|_cx| Fav::new());
-        let initial_fav_ids: Vec<String> = fav
+        let initial_fav_ids: HashSet<String> = fav
             .read(cx)
             .favorites
             .iter()
@@ -117,41 +112,117 @@ impl LauncherState {
             .collect();
 
         let list = cx.new(|_cx| {
-            let mut list = LauncherList::new(apps.clone());
+            let mut list = LauncherList::new(Arc::clone(&apps));
             list.favorite_ids = initial_fav_ids;
             list.active_theme_name = active_theme_name.clone();
+            list.is_scanning = !has_cache;
             list
         });
 
-        // Phase 2 — background: extract all icons in parallel, then batch-update the list.
-        let bg_entries = scan_entries.clone();
+        // Phase 2 — background: validate/refresh app discovery, then extract any
+        // missing icons in parallel and apply changes in O(N).
+        #[cfg(not(target_family = "wasm"))]
         cx.spawn_in(window, async move |this, cx| {
-            let icons = cx
+            let scan_entries = cx
                 .background_executor()
-                .spawn(async move { platform().extract_icons(&bg_entries) })
+                .spawn(async move { platform().scan() })
                 .await;
+
+            let entries_for_icons = scan_entries.clone();
             this.update_in(cx, |this, _window, cx| {
-                for (id, icon_path) in &icons {
-                    if let Some(item) = this.apps.iter_mut().find(|i| i.id == *id) {
-                        item.icon_path = icon_path.clone();
+                let mut refreshed = build_apps_list(&scan_entries);
+
+                let list_changed = this.apps.len() != refreshed.len()
+                    || this.apps.iter().zip(refreshed.iter()).any(|(a, b)| {
+                        a.id != b.id || a.name != b.name || a.running_command != b.running_command
+                    });
+
+                if list_changed {
+                    // Carry forward any already-resolved icon paths so cached
+                    // icons don't briefly flicker back to monograms.
+                    let existing_icons: HashMap<&str, &PathBuf> = this
+                        .apps
+                        .iter()
+                        .filter_map(|item| {
+                            item.icon_path.as_ref().map(|path| (item.id.as_str(), path))
+                        })
+                        .collect();
+                    for item in &mut refreshed {
+                        if item.icon_path.is_none()
+                            && let Some(path) = existing_icons.get(item.id.as_str())
+                        {
+                            item.icon_path = Some((*path).clone());
+                        }
                     }
-                }
-                if this.mode == LauncherMode::Apps {
+
+                    this.apps = Arc::new(refreshed);
+                    let current_query = this.input.read(cx).value();
+                    let apps = Arc::clone(&this.apps);
+                    let in_apps_mode = this.mode == LauncherMode::Apps;
                     this.list.update(cx, |list, cx| {
-                        list.apply_icons(&icons);
-                        cx.notify();
+                        list.is_scanning = false;
+                        if in_apps_mode {
+                            list.set_items(apps, &current_query, cx);
+                        } else {
+                            cx.notify();
+                        }
+                    });
+                } else {
+                    this.list.update(cx, |list, cx| {
+                        if list.is_scanning {
+                            list.is_scanning = false;
+                            cx.notify();
+                        }
                     });
                 }
+            })
+            .ok();
 
-                let fresh_items: Vec<Item> = this.apps.clone();
+            let icons = cx
+                .background_executor()
+                .spawn(async move { platform().extract_icons(&entries_for_icons) })
+                .await;
+
+            this.update_in(cx, |this, _window, cx| {
+                let icon_map: HashMap<&str, Option<&PathBuf>> = icons
+                    .iter()
+                    .map(|(id, path)| (id.as_str(), path.as_ref()))
+                    .collect();
+
+                let any_app_changed = this.apps.iter().any(|item| {
+                    icon_map
+                        .get(item.id.as_str())
+                        .is_some_and(|next| item.icon_path.as_ref() != *next)
+                });
+
+                if any_app_changed {
+                    let apps_mut = Arc::make_mut(&mut this.apps);
+                    for item in apps_mut.iter_mut() {
+                        if let Some(next) = icon_map.get(item.id.as_str()) {
+                            let next_owned = next.cloned();
+                            if item.icon_path != next_owned {
+                                item.icon_path = next_owned;
+                            }
+                        }
+                    }
+                    if this.mode == LauncherMode::Apps {
+                        let apps = Arc::clone(&this.apps);
+                        this.list.update(cx, |list, cx| {
+                            list.items = apps;
+                            cx.notify();
+                        });
+                    }
+                }
+
                 this.fav.update(cx, |fav, cx| {
                     let mut changed = false;
                     for f in &mut fav.favorites {
-                        if let Some(matched) = fresh_items.iter().find(|i| i.id == f.id)
-                            && f.icon_path != matched.icon_path
-                        {
-                            f.icon_path = matched.icon_path.clone();
-                            changed = true;
+                        if let Some(next) = icon_map.get(f.id.as_str()) {
+                            let next_owned = next.cloned();
+                            if f.icon_path != next_owned {
+                                f.icon_path = next_owned;
+                                changed = true;
+                            }
                         }
                     }
                     if changed {
@@ -177,7 +248,7 @@ impl LauncherState {
         .detach();
 
         cx.observe(&fav, |this, _fav, cx| {
-            let ids: Vec<String> = this
+            let ids: HashSet<String> = this
                 .fav
                 .read(cx)
                 .favorites
@@ -208,10 +279,8 @@ impl LauncherState {
             |view, _list, event, window, cx| {
                 if let Some(google) = popmax_core::bangs::BANGS.first() {
                     let url = popmax_core::bangs::search_url(google, &event.0);
-                    if let Err(err) = platform().open_url(&url) {
-                        eprintln!("Failed to open URL: {}", err);
-                    }
                     hide_app(view, window, cx);
+                    spawn_open_url(url, cx);
                 }
             },
         )
@@ -278,13 +347,12 @@ impl LauncherState {
 
         let active_id = format!("theme:{}", self.active_theme_name);
         let active_name = self.active_theme_name.clone();
+        let themes = Arc::clone(&self.themes);
         self.list.update(cx, |list, cx| {
+            list.ensure_theme_swatches(cx);
             list.is_theme_mode = true;
             list.active_theme_name = active_name;
-            list.items = self.themes.clone();
-            list.search.clear();
-            list.search.add(&list.items);
-            list.update_filtered("", cx);
+            list.set_items(themes, "", cx);
             list.select_by_id(&active_id);
             cx.notify();
         });
@@ -304,20 +372,23 @@ impl LauncherState {
         }
 
         self.mode = LauncherMode::Apps;
-        self.input.update(cx, |input, cx| {
-            input.set_value("", window, cx);
-            input.focus(window, cx);
-        });
+        if !self.input.read(cx).value().is_empty() {
+            self.input.update(cx, |input, cx| {
+                input.set_value("", window, cx);
+                input.focus(window, cx);
+            });
+        } else {
+            self.input.update(cx, |input, cx| {
+                input.focus(window, cx);
+            });
+        }
 
         let active_name = self.active_theme_name.clone();
+        let apps = Arc::clone(&self.apps);
         self.list.update(cx, |list, cx| {
             list.is_theme_mode = false;
             list.active_theme_name = active_name;
-            list.items = self.apps.clone();
-            list.search.clear();
-            list.search.add(&list.items);
-            list.update_filtered("", cx);
-            cx.notify();
+            list.set_items(apps, "", cx);
         });
         cx.notify();
     }
@@ -359,17 +430,12 @@ impl LauncherState {
         }
     }
 
-    fn launch_item(&self, item: &Item) -> bool {
-        let Some(command) = &item.running_command else {
-            return false;
+    fn launch_and_hide(&mut self, item: &Item, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(command) = item.running_command.clone() else {
+            return;
         };
-        match platform().launch(command) {
-            Ok(()) => true,
-            Err(err) => {
-                eprintln!("Failed to spawn command: {}", err);
-                false
-            }
-        }
+        hide_app(self, window, cx);
+        spawn_launch(command, cx);
     }
 
     fn activate_index(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -398,16 +464,12 @@ impl LauncherState {
         }
 
         if item.kind == Kind::Search {
-            if let Err(err) = platform().open_url(&item.id) {
-                eprintln!("Failed to open URL: {}", err);
-            }
             hide_app(self, window, cx);
+            spawn_open_url(item.id, cx);
             return;
         }
 
-        if self.launch_item(&item) {
-            hide_app(self, window, cx);
-        }
+        self.launch_and_hide(&item, window, cx);
     }
 
     fn confirm(&mut self, _: &Confirm, window: &mut Window, cx: &mut Context<Self>) {
@@ -417,10 +479,8 @@ impl LauncherState {
                 let input = self.input.read(cx).value();
                 if let Some((bang, query)) = popmax_core::bangs::parse_bang(&input) {
                     let url = popmax_core::bangs::search_url(bang, query);
-                    if let Err(err) = platform().open_url(&url) {
-                        eprintln!("Failed to open URL: {}", err);
-                    }
                     hide_app(self, window, cx);
+                    spawn_open_url(url, cx);
                 }
             }
             return;
@@ -477,31 +537,75 @@ impl LauncherState {
     }
 }
 
+fn build_apps_list(entries: &[ScanEntry]) -> Vec<Item> {
+    let mut apps = Vec::with_capacity(entries.len() + 1);
+    apps.extend(entries.iter().map(|e| e.item.clone()));
+    apps.push(Item {
+        id: "command:theme_switcher".to_string(),
+        name: "Theme Switcher".to_string(),
+        kind: Kind::Command,
+        icon_path: None,
+        running_command: None,
+    });
+    apps
+}
+
+fn spawn_launch(command: RunCommand, cx: &mut Context<LauncherState>) {
+    #[cfg(not(target_family = "wasm"))]
+    cx.background_executor()
+        .spawn(async move {
+            if let Err(err) = platform().launch(&command) {
+                eprintln!("Failed to spawn command: {}", err);
+            }
+        })
+        .detach();
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = cx;
+        if let Err(err) = platform().launch(&command) {
+            eprintln!("Failed to spawn command: {}", err);
+        }
+    }
+}
+
+fn spawn_open_url(url: String, cx: &mut Context<LauncherState>) {
+    #[cfg(not(target_family = "wasm"))]
+    cx.background_executor()
+        .spawn(async move {
+            if let Err(err) = platform().open_url(&url) {
+                eprintln!("Failed to open URL: {}", err);
+            }
+        })
+        .detach();
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = cx;
+        if let Err(err) = platform().open_url(&url) {
+            eprintln!("Failed to open URL: {}", err);
+        }
+    }
+}
+
 fn handle_hotkey(
     window: &mut Window,
     cx: &mut Context<'_, LauncherState>,
-    hotkey_rx: crossbeam_channel::Receiver<HotkeyEvent>,
+    hotkey_rx: async_channel::Receiver<HotkeyEvent>,
 ) {
     cx.spawn_in(window, async move |this, cx: &mut AsyncWindowContext| {
-        loop {
-            while let Ok(_event) = hotkey_rx.try_recv() {
-                this.update_in(cx, |this, window, cx| {
-                    if this.is_visible {
-                        hide_app(this, window, cx);
-                    } else {
-                        platform().show_window();
-                        window.activate_window();
-                        this.is_visible = true;
-                        this.input.update(cx, |input, cx| {
-                            input.focus(window, cx);
-                        });
-                    }
-                })
-                .ok();
-            }
-            cx.background_executor()
-                .timer(Duration::from_millis(16))
-                .await;
+        while hotkey_rx.recv().await.is_ok() {
+            this.update_in(cx, |this, window, cx| {
+                if this.is_visible {
+                    hide_app(this, window, cx);
+                } else {
+                    platform().show_window();
+                    window.activate_window();
+                    this.is_visible = true;
+                    this.input.update(cx, |input, cx| {
+                        input.focus(window, cx);
+                    });
+                }
+            })
+            .ok();
         }
     })
     .detach();
@@ -520,26 +624,35 @@ fn handle_focus_loss(
 }
 
 fn hide_app(this: &mut LauncherState, window: &mut Window, cx: &mut Context<'_, LauncherState>) {
-    if this.mode == LauncherMode::Themes
-        && let Some(previous) = this.preview_rollback_theme.take()
-    {
+    let was_theme_mode = this.mode == LauncherMode::Themes;
+    if was_theme_mode && let Some(previous) = this.preview_rollback_theme.take() {
         LauncherState::apply_theme_by_name(&previous, cx);
     }
+
     platform().hide_window();
     this.is_visible = false;
-    this.input.update(cx, |input, cx| {
-        input.set_value("", window, cx);
-    });
     this.mode = LauncherMode::Apps;
-    let active_name = this.active_theme_name.clone();
-    this.list.update(cx, |list, cx| {
-        list.is_theme_mode = false;
-        list.active_theme_name = active_name;
-        list.items = this.apps.clone();
-        list.search.clear();
-        list.search.add(&list.items);
-        list.update_filtered("", cx);
-    });
+
+    let had_query = !this.input.read(cx).value().is_empty();
+    if had_query {
+        this.input.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+        });
+    }
+
+    if was_theme_mode {
+        let active_name = this.active_theme_name.clone();
+        let apps = Arc::clone(&this.apps);
+        this.list.update(cx, |list, cx| {
+            list.is_theme_mode = false;
+            list.active_theme_name = active_name;
+            list.set_items(apps, "", cx);
+        });
+    } else if !had_query {
+        this.list.update(cx, |list, cx| {
+            list.reset_selection(cx);
+        });
+    }
 
     cx.notify();
 }
@@ -630,10 +743,8 @@ impl Render for LauncherState {
                 {
                     let ix = digit.saturating_sub(1) as usize;
                     let item = this.fav.read(cx).favorites.get(ix).cloned();
-                    if let Some(item) = item
-                        && this.launch_item(&item)
-                    {
-                        hide_app(this, window, cx);
+                    if let Some(item) = item {
+                        this.launch_and_hide(&item, window, cx);
                     }
                 }
             }))

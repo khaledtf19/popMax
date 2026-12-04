@@ -10,6 +10,14 @@ use crate::{
 pub trait AppSource {
     fn scan(&self) -> Vec<ScanEntry>;
     fn extract_icons(&self, entries: &[ScanEntry]) -> Vec<(String, Option<PathBuf>)>;
+
+    /// Fast-path startup hook: return previously cached entries (with any
+    /// already-cached icon paths pre-populated) without walking the filesystem,
+    /// so the UI can paint immediately while [`scan`](Self::scan) validates in
+    /// the background.
+    fn load_cached_scan(&self) -> Option<Vec<ScanEntry>> {
+        None
+    }
 }
 
 /// Launches commands and URLs, and shows/hides the launcher window.

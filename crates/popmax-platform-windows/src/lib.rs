@@ -9,7 +9,10 @@ pub mod tray;
 pub mod utils;
 pub mod windows_icons;
 
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicIsize, Ordering},
+};
 
 use popmax_core::{
     Item, RunCommand, ScanEntry,
@@ -29,7 +32,8 @@ use windows::{
                 AO_NONE, ApplicationActivationManager, IApplicationActivationManager, ShellExecuteW,
             },
             WindowsAndMessaging::{
-                FindWindowW, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
+                FindWindowW, IsWindow, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SetForegroundWindow,
+                ShowWindow,
             },
         },
     },
@@ -46,6 +50,10 @@ impl AppSource for WindowsPlatform {
 
     fn extract_icons(&self, entries: &[ScanEntry]) -> Vec<(String, Option<PathBuf>)> {
         scanner::extract_icons_batch(entries)
+    }
+
+    fn load_cached_scan(&self) -> Option<Vec<ScanEntry>> {
+        scanner::load_cached_apps_with_icons()
     }
 }
 
@@ -170,7 +178,19 @@ fn launch_apps_folder_app(aumid: &str) -> Result<(), String> {
 }
 
 fn find_window() -> windows::core::Result<windows::Win32::Foundation::HWND> {
-    unsafe { FindWindowW(None, PCWSTR(u16cstr!(consts::APP_NAME).as_ptr())) }
+    static CACHED_HWND: AtomicIsize = AtomicIsize::new(0);
+
+    let cached = CACHED_HWND.load(Ordering::Relaxed);
+    if cached != 0 {
+        let hwnd = windows::Win32::Foundation::HWND(cached as *mut std::ffi::c_void);
+        if unsafe { IsWindow(hwnd).as_bool() } {
+            return Ok(hwnd);
+        }
+    }
+
+    let hwnd = unsafe { FindWindowW(None, PCWSTR(u16cstr!(consts::APP_NAME).as_ptr())) }?;
+    CACHED_HWND.store(hwnd.0 as isize, Ordering::Relaxed);
+    Ok(hwnd)
 }
 
 /// Named mutex guard for the single-instance check.

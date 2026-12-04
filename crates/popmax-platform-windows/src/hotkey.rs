@@ -1,4 +1,4 @@
-use crossbeam_channel::{Receiver, unbounded};
+use async_channel::{Receiver, unbounded};
 use std::thread;
 
 use popmax_core::HotkeyEvent;
@@ -23,10 +23,8 @@ pub fn start() -> (thread::JoinHandle<()>, Receiver<HotkeyEvent>) {
         let mut msg = MSG::default();
 
         while GetMessageW(&mut msg, HWND::default(), 0, 0).into() {
-            if msg.message == WM_HOTKEY {
-                if tx.send(HotkeyEvent::ToggleLauncher).is_err() {
-                    break;
-                }
+            if msg.message == WM_HOTKEY && tx.send_blocking(HotkeyEvent::ToggleLauncher).is_err() {
+                break;
             }
 
             DispatchMessageW(&msg);
