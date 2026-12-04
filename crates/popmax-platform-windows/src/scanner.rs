@@ -5,14 +5,28 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use crate::{utils::get_load_path, windows_icons::extract_icon};
+use crate::{
+    consts::APPS_FOLDER_PREFIX,
+    utils::{ComGuard, get_load_path},
+    windows_icons::extract_icon,
+};
 use popmax_core::{Item, Kind, RunCommand, ScanEntry};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
+use windows::Win32::{
+    System::{Com::CoTaskMemFree, Environment::ExpandEnvironmentStringsW},
+    UI::Shell::{
+        BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT,
+        SHGetKnownFolderItem, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+    },
+};
 use windows::core::PCWSTR;
 use winreg::enums::*;
 use winreg::{HKEY, RegKey};
+
+/// Bump whenever the scanner adds app sources or changes `ScanEntry` semantics,
+/// so stale `scan_cache.json` files from older versions are invalidated.
+const SCAN_CACHE_VERSION: u32 = 2;
 
 struct ScannedApp {
     id: String,
@@ -46,6 +60,21 @@ fn uninstall_keys() -> [(HKEY, &'static str); 3] {
         (
             HKEY_CURRENT_USER,
             r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+        ),
+    ]
+}
+
+/// The registry roots that change whenever MSIX / UWP packages are installed,
+/// updated, or removed.
+fn appx_keys() -> [(HKEY, &'static str); 2] {
+    [
+        (
+            HKEY_CURRENT_USER,
+            r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages",
+        ),
+        (
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications",
         ),
     ]
 }
@@ -115,14 +144,11 @@ fn cache_path() -> Option<PathBuf> {
     Some(get_load_path()?.join("scan_cache.json"))
 }
 
-/// Fingerprint of the registry Uninstall roots.
-///
-/// Installing or uninstalling an app adds/removes a subkey, which bumps the
-/// parent key's subkey count and last-write time. That makes three
-/// `query_info` calls enough to notice, instead of reading every subkey.
-fn registry_fingerprint() -> u64 {
+/// Fingerprint a set of registry roots using each root's subkey count and
+/// last-write timestamp (`query_info` only — never enumerates subkeys).
+fn reg_roots_fingerprint(roots: &[(HKEY, &str)]) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    for (hkey, path) in uninstall_keys() {
+    for &(hkey, path) in roots {
         let Ok(key) = RegKey::predef(hkey).open_subkey(path) else {
             // Root missing: hash the absence so it differs from "root present, no apps".
             0u8.hash(&mut h);
@@ -138,6 +164,20 @@ fn registry_fingerprint() -> u64 {
         info.last_write_time.dwHighDateTime.hash(&mut h);
     }
     h.finish()
+}
+
+/// Fingerprint of the registry Uninstall roots.
+///
+/// Installing or uninstalling an app adds/removes a subkey, which bumps the
+/// parent key's subkey count and last-write time. That makes three
+/// `query_info` calls enough to notice, instead of reading every subkey.
+fn registry_fingerprint() -> u64 {
+    reg_roots_fingerprint(&uninstall_keys())
+}
+
+/// Fingerprint of the Appx / MSIX package repository roots.
+fn appx_fingerprint() -> u64 {
+    reg_roots_fingerprint(&appx_keys())
 }
 
 /// Fingerprint of the Start Menu trees.
@@ -230,16 +270,19 @@ pub fn scan_apps_fast() -> Vec<ScanEntry> {
     entries
 }
 
-/// Fingerprint of everything a scan depends on: the Start Menu `.lnk` files and
-/// the registry Uninstall roots.
+/// Fingerprint of everything a scan depends on: cache schema version, Start Menu
+/// `.lnk` files, Uninstall registry roots, and Appx/MSIX package roots.
 fn scan_fingerprint(lnk_paths: &[PathBuf]) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
+    SCAN_CACHE_VERSION.hash(&mut h);
     lnk_fingerprint(lnk_paths).hash(&mut h);
     registry_fingerprint().hash(&mut h);
+    appx_fingerprint().hash(&mut h);
     h.finish()
 }
 
-/// Perform the full scan: parse every `.lnk` in parallel, then read the registry.
+/// Perform the full scan: Start Menu `.lnk` files, `shell:AppsFolder` (MSIX/UWP
+/// and built-in Windows apps), then Uninstall registry keys.
 fn scan_uncached(lnk_paths: &[PathBuf]) -> Vec<ScanEntry> {
     let mut dedup = HashSet::new();
     let mut result = Vec::new();
@@ -265,10 +308,132 @@ fn scan_uncached(lnk_paths: &[PathBuf]) -> Vec<ScanEntry> {
         });
     }
 
-    // 2. Registry Uninstall keys — dedup by name against Start Menu
+    // 2. Windows `shell:AppsFolder` — discovers MSIX/UWP/Store apps (e.g. Claude,
+    //    ChatGPT, Snipping Tool, Calculator, Settings) and built-in shell apps.
+    //    Runs before Uninstall registry keys so packaged apps aren't shadowed by
+    //    noisy registry heuristics, while Start Menu `.lnk` keeps existing IDs.
+    result.extend(scan_apps_folder(&mut dedup));
+
+    // 3. Registry Uninstall keys — dedup by name against Start Menu & AppsFolder
     result.extend(scan_registry_apps(&mut dedup));
 
     result
+}
+
+fn make_apps_folder_id(aumid: &str) -> String {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    aumid.hash(&mut h);
+    format!("appx-{:016x}", h.finish())
+}
+
+/// Decide whether a `FOLDERID_AppsFolder` item represents a user-launchable app
+/// rather than a raw file shortcut, URL, or auto-generated Start Menu helper.
+fn is_launchable_apps_folder_entry(name: &str, aumid: &str) -> bool {
+    if name.is_empty() || aumid.is_empty() {
+        return false;
+    }
+
+    // Packaged MSIX / UWP apps always carry `<PackageFamilyName>!<AppId>`.
+    if aumid.contains('!') {
+        return true;
+    }
+
+    // Explicit shell / desktop AUMIDs (e.g. `Microsoft.Windows.ControlPanel`,
+    // `Microsoft.Windows.Explorer`, `VisualStudio.2fca3682`). Reject paths,
+    // URLs, known-folder prefixes (`{GUID}\...`), and auto-generated desktop
+    // shortcut IDs (help files, uninstallers, etc.; real `.exe` shortcuts are
+    // already picked up from Start Menu `.lnk` files).
+    !aumid.contains('\\')
+        && !aumid.contains('/')
+        && !aumid.starts_with('{')
+        && !aumid.starts_with("Microsoft.AutoGenerated.")
+        && !aumid
+            .get(..4)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("http"))
+}
+
+fn shell_item_display_name(item: &IShellItem, sigdn: SIGDN) -> Option<String> {
+    unsafe {
+        let pwstr = item.GetDisplayName(sigdn).ok()?;
+        let value = pwstr.to_string().ok();
+        CoTaskMemFree(Some(pwstr.0 as *const _));
+        value
+    }
+}
+
+/// Enumerate `FOLDERID_AppsFolder` (`shell:AppsFolder`) to discover packaged
+/// MSIX / UWP apps and built-in Windows shell apps.
+fn scan_apps_folder(dedup: &mut HashSet<String>) -> Vec<ScanEntry> {
+    let _com = ComGuard::init();
+
+    let Ok(apps_folder): windows::core::Result<IShellItem> =
+        (unsafe { SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None) })
+    else {
+        return Vec::new();
+    };
+
+    let Ok(enum_items): windows::core::Result<IEnumShellItems> =
+        (unsafe { apps_folder.BindToHandler(None, &BHID_EnumItems) })
+    else {
+        return Vec::new();
+    };
+
+    let mut discovered: Vec<(String, String)> = Vec::new();
+    loop {
+        let mut batch: [Option<IShellItem>; 32] = std::array::from_fn(|_| None);
+        let mut fetched = 0u32;
+        let hr = unsafe { enum_items.Next(&mut batch, Some(&mut fetched)) };
+        if hr.is_err() || fetched == 0 {
+            break;
+        }
+
+        for item in batch.into_iter().take(fetched as usize).flatten() {
+            let Some(name) = shell_item_display_name(&item, SIGDN_NORMALDISPLAY) else {
+                continue;
+            };
+            let Some(aumid) = shell_item_display_name(&item, SIGDN_PARENTRELATIVEPARSING) else {
+                continue;
+            };
+            let name = name.trim().to_string();
+            let aumid = aumid.trim().to_string();
+
+            if !is_launchable_apps_folder_entry(&name, &aumid) {
+                continue;
+            }
+            discovered.push((name, aumid));
+        }
+    }
+
+    // Keep ordering deterministic regardless of shell enumeration order.
+    discovered.sort_by(|a, b| {
+        a.0.to_lowercase()
+            .cmp(&b.0.to_lowercase())
+            .then_with(|| a.1.cmp(&b.1))
+    });
+
+    let mut results = Vec::new();
+    for (name, aumid) in discovered {
+        if !dedup.insert(name.to_lowercase()) {
+            continue;
+        }
+        let shell_target = format!("{APPS_FOLDER_PREFIX}{aumid}");
+        results.push(ScanEntry {
+            item: Item {
+                id: make_apps_folder_id(&aumid),
+                name,
+                kind: Kind::App,
+                icon_path: None,
+                running_command: Some(RunCommand {
+                    command: shell_target.clone(),
+                    args: vec![],
+                }),
+            },
+            icon_location: PathBuf::from(shell_target),
+            icon_index: 0,
+        });
+    }
+
+    results
 }
 
 /// Extract icons for all entries in parallel using rayon.
@@ -822,5 +987,131 @@ mod tests {
                 .expect("every scanned app must be launchable");
             assert!(cmd.command.to_ascii_lowercase().ends_with(".exe"));
         }
+    }
+
+    #[test]
+    fn apps_folder_filter_accepts_packaged_msix_and_uwp_apps() {
+        assert!(is_launchable_apps_folder_entry(
+            "Claude",
+            "Claude_pzs8sxrjxfjjc!Claude"
+        ));
+        assert!(is_launchable_apps_folder_entry(
+            "ChatGPT",
+            "OpenAI.Codex_2p2nqsd0c76g0!App"
+        ));
+        assert!(is_launchable_apps_folder_entry(
+            "Snipping Tool",
+            "Microsoft.ScreenSketch_8wekyb3d8bbwe!App"
+        ));
+        assert!(is_launchable_apps_folder_entry(
+            "Settings",
+            "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"
+        ));
+    }
+
+    #[test]
+    fn apps_folder_filter_accepts_explicit_shell_and_desktop_aumids() {
+        assert!(is_launchable_apps_folder_entry(
+            "Control Panel",
+            "Microsoft.Windows.ControlPanel"
+        ));
+        assert!(is_launchable_apps_folder_entry(
+            "File Explorer",
+            "Microsoft.Windows.Explorer"
+        ));
+        assert!(is_launchable_apps_folder_entry(
+            "Visual Studio 2019",
+            "VisualStudio.2fca3682"
+        ));
+    }
+
+    #[test]
+    fn apps_folder_filter_rejects_paths_urls_and_autogenerated_entries() {
+        assert!(!is_launchable_apps_folder_entry(
+            "7-Zip Help",
+            r"{6D809377-6AF0-444B-8957-A3773F02200E}\7-Zip\7-zip.chm"
+        ));
+        assert!(!is_launchable_apps_folder_entry(
+            "XAMPP htdocs folder",
+            r"C:\xampp\htdocs"
+        ));
+        assert!(!is_launchable_apps_folder_entry(
+            "Website",
+            "https://example.com"
+        ));
+        assert!(!is_launchable_apps_folder_entry(
+            "Website HTTP",
+            "HTTP://example.com"
+        ));
+        assert!(!is_launchable_apps_folder_entry(
+            "Check For Updates",
+            "Microsoft.AutoGenerated.{E9F179E2-41BD-1CD1-A2BF-D4C1079957A3}"
+        ));
+        assert!(!is_launchable_apps_folder_entry(
+            "",
+            "Claude_pzs8sxrjxfjjc!Claude"
+        ));
+        assert!(!is_launchable_apps_folder_entry("Claude", ""));
+    }
+
+    #[test]
+    fn apps_folder_id_is_stable_and_prefixed() {
+        let first = make_apps_folder_id("Claude_pzs8sxrjxfjjc!Claude");
+        let second = make_apps_folder_id("Claude_pzs8sxrjxfjjc!Claude");
+        let other = make_apps_folder_id("OpenAI.Codex_2p2nqsd0c76g0!App");
+
+        assert_eq!(first, second);
+        assert!(first.starts_with("appx-"));
+        assert_ne!(first, other);
+    }
+
+    #[test]
+    fn scan_apps_folder_discovers_packaged_windows_apps() {
+        let mut dedup = HashSet::new();
+        let entries = scan_apps_folder(&mut dedup);
+
+        assert!(
+            !entries.is_empty(),
+            "expected at least one app from FOLDERID_AppsFolder on Windows"
+        );
+
+        let mut seen_names = HashSet::new();
+        for entry in &entries {
+            assert!(!entry.item.name.is_empty());
+            assert!(entry.item.id.starts_with("appx-"));
+            assert!(
+                seen_names.insert(entry.item.name.to_lowercase()),
+                "duplicate app name returned: {}",
+                entry.item.name
+            );
+            let cmd = entry
+                .item
+                .running_command
+                .as_ref()
+                .expect("every AppsFolder entry must carry a RunCommand");
+            assert!(cmd.command.starts_with(APPS_FOLDER_PREFIX));
+            assert!(
+                entry
+                    .icon_location
+                    .to_string_lossy()
+                    .starts_with(APPS_FOLDER_PREFIX)
+            );
+        }
+
+        // Verify dedup prevents duplicating already-discovered names.
+        let sample_name = entries[0].item.name.to_lowercase();
+        let mut preseeded = HashSet::from([sample_name.clone()]);
+        let filtered = scan_apps_folder(&mut preseeded);
+        assert!(
+            filtered
+                .iter()
+                .all(|e| e.item.name.to_lowercase() != sample_name)
+        );
+    }
+
+    #[test]
+    fn appx_fingerprint_is_stable_when_unchanged() {
+        let first = appx_fingerprint();
+        assert_eq!(appx_fingerprint(), first);
     }
 }
