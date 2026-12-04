@@ -62,6 +62,10 @@ impl AppSource for WebPlatform {
     fn extract_icons(&self, _entries: &[ScanEntry]) -> Vec<(String, Option<PathBuf>)> {
         Vec::new()
     }
+
+    fn load_cached_scan(&self) -> Option<Vec<ScanEntry>> {
+        Some(Self::seeded_apps())
+    }
 }
 
 impl AppLauncher for WebPlatform {

@@ -5,5 +5,5 @@ edition = "2024"
 
 [dependencies]
 popmax-core = { path = "../popmax-core" }
-crossbeam-channel = "0.5"
+async-channel = "2"
 gpui-kit = "0.7.1"

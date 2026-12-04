@@ -99,8 +99,10 @@ pub fn disable() -> bool {
 pub fn apply_startup_setting() {
     let settings = load_settings();
     if settings.launch_at_startup {
-        let _ = enable();
-    } else {
+        if !is_enabled() {
+            let _ = enable();
+        }
+    } else if is_enabled() {
         let _ = disable();
     }
 }

@@ -1,6 +1,10 @@
 use crate::platform;
 use gpui_kit::component::{Theme, ThemeRegistry};
-use gpui_kit::{App, SharedString};
+use gpui_kit::{App, Global, SharedString};
+use popmax_core::config::AppConfig;
+
+pub struct InitialConfig(pub AppConfig);
+impl Global for InitialConfig {}
 
 pub const EMBEDDED_THEMES: &[&str] = &[
     include_str!("themes/adventure.json"),
@@ -29,6 +33,7 @@ pub const EMBEDDED_THEMES: &[&str] = &[
 pub fn init(cx: &mut App) {
     let config = platform().load_config();
     let theme_name = SharedString::from(config.theme.clone());
+    cx.set_global(InitialConfig(config));
 
     let registry = ThemeRegistry::global_mut(cx);
     for content in EMBEDDED_THEMES {

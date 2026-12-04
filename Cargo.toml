@@ -20,3 +20,8 @@ embed-resource = "2"
 popmax-core = { path = "crates/popmax-core" }
 popmax-platform-windows = { path = "crates/popmax-platform-windows" }
 popmax-ui = { path = "crates/popmax-ui" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

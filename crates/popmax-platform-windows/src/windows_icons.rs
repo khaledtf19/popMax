@@ -1,10 +1,16 @@
 use crate::{consts::APPS_FOLDER_PREFIX, utils::ComGuard};
-use image::RgbaImage;
+use image::{
+    ImageEncoder, RgbaImage,
+    codecs::png::{CompressionType, FilterType, PngEncoder},
+};
 use std::{
-    collections::hash_map::DefaultHasher,
-    fs,
+    collections::{HashSet, hash_map::DefaultHasher},
+    ffi::OsString,
+    fs::{self, File},
     hash::{Hash, Hasher},
+    io::BufWriter,
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 use widestring::U16CString;
 use windows::Win32::{
@@ -185,8 +191,22 @@ impl IconHandle {
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
         let img = self.convert()?;
-        img.save(path).map_err(|e| e.to_string())
+        save_png_fast(&img, path)
     }
+}
+
+fn save_png_fast(img: &RgbaImage, path: &Path) -> Result<(), String> {
+    let file = File::create(path).map_err(|e| e.to_string())?;
+    let writer = BufWriter::new(file);
+    let encoder = PngEncoder::new_with_quality(writer, CompressionType::Fast, FilterType::Sub);
+    encoder
+        .write_image(
+            img.as_raw(),
+            img.width(),
+            img.height(),
+            image::ExtendedColorType::Rgba8,
+        )
+        .map_err(|e| e.to_string())
 }
 
 impl Drop for IconHandle {
@@ -219,21 +239,35 @@ fn extract_icon_handle(path: &Path, index: i32) -> Option<IconHandle> {
 
     Some(IconHandle(large_icon))
 }
-fn icon_cache_path(path: &Path, index: i32) -> Option<PathBuf> {
-    let local_appdata = std::env::var_os("LOCALAPPDATA")?;
+pub(crate) fn icons_cache_dir() -> Option<&'static PathBuf> {
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let local_appdata = std::env::var_os("LOCALAPPDATA")?;
+        Some(PathBuf::from(local_appdata).join("PopMax").join("icons"))
+    })
+    .as_ref()
+}
 
+pub(crate) fn icon_cache_filename(path: &Path, index: i32) -> String {
     let mut hasher = DefaultHasher::new();
     path.hash(&mut hasher);
     index.hash(&mut hasher);
+    format!("{:x}.png", hasher.finish())
+}
 
-    let filename = format!("{:x}.png", hasher.finish());
+pub(crate) fn cached_icon_filenames() -> Option<(&'static PathBuf, HashSet<OsString>)> {
+    let dir = icons_cache_dir()?;
+    let mut files = HashSet::new();
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            files.insert(entry.file_name());
+        }
+    }
+    Some((dir, files))
+}
 
-    Some(
-        PathBuf::from(local_appdata)
-            .join("PopMax")
-            .join("icons")
-            .join(filename),
-    )
+fn icon_cache_path(path: &Path, index: i32) -> Option<PathBuf> {
+    Some(icons_cache_dir()?.join(icon_cache_filename(path, index)))
 }
 fn hbitmap_to_rgba(hbitmap: HBITMAP) -> Result<RgbaImage, String> {
     struct BitmapGuard(HBITMAP);
@@ -331,8 +365,7 @@ fn bgra_to_rgba_in_place(buf: &mut [u8]) {
     }
 }
 
-fn extract_shell_item_image(shell_path: &str) -> Option<RgbaImage> {
-    let _com = ComGuard::init();
+fn extract_shell_item_image_with_com(shell_path: &str) -> Option<RgbaImage> {
     let wide = U16CString::from_str(shell_path).ok()?;
 
     let factory: IShellItemImageFactory =
@@ -349,30 +382,36 @@ fn extract_shell_item_image(shell_path: &str) -> Option<RgbaImage> {
     hbitmap_to_rgba(hbitmap).ok()
 }
 
+/// Extract an icon into `cache_path`, assuming the parent directory already
+/// exists and COM is initialized on the calling thread.
+pub(crate) fn extract_icon_into_with_com(
+    path: &Path,
+    index: i32,
+    cache_path: &Path,
+) -> Option<PathBuf> {
+    if let Some(shell_path) = path.to_str().filter(|s| s.starts_with(APPS_FOLDER_PREFIX)) {
+        let img = extract_shell_item_image_with_com(shell_path)?;
+        save_png_fast(&img, cache_path).ok()?;
+        return Some(cache_path.to_path_buf());
+    }
+
+    let icon = extract_icon_handle(path, index)?;
+    icon.save(cache_path).ok()?;
+    Some(cache_path.to_path_buf())
+}
+
 pub fn extract_icon(path: &Path, index: i32) -> Option<PathBuf> {
     let cache_path = icon_cache_path(path, index)?;
     if cache_path.exists() {
         return Some(cache_path);
     }
 
-    if let Some(shell_path) = path.to_str().filter(|s| s.starts_with(APPS_FOLDER_PREFIX)) {
-        let img = extract_shell_item_image(shell_path)?;
-        if let Some(parent) = cache_path.parent() {
-            fs::create_dir_all(parent).ok()?;
-        }
-        img.save(&cache_path).ok()?;
-        return Some(cache_path);
-    }
-
-    let icon = extract_icon_handle(path, index)?;
-
     if let Some(parent) = cache_path.parent() {
         fs::create_dir_all(parent).ok()?;
     }
 
-    icon.save(&cache_path).ok()?;
-
-    Some(cache_path)
+    let _com = ComGuard::init();
+    extract_icon_into_with_com(path, index, &cache_path)
 }
 
 #[cfg(test)]

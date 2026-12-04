@@ -1,5 +1,6 @@
-use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::components::search::SearchEngine;
 use crate::consts::LIST_ROW_HEIGHT;
@@ -17,17 +18,27 @@ pub struct ToggleFavoriteEvent(pub usize);
 pub struct ActivateItemEvent(pub usize);
 pub struct FallbackWebSearchEvent(pub String);
 
+#[derive(Clone, Copy)]
+pub struct ThemeSwatch {
+    pub bg: Hsla,
+    pub primary: Hsla,
+    pub fg: Hsla,
+    pub is_dark: bool,
+}
+
 pub struct LauncherList {
-    pub items: Vec<Item>,
+    pub items: Arc<Vec<Item>>,
     pub filtered: Vec<usize>,
     pub selected_index: Option<usize>,
     item_sizes: Rc<Vec<Size<Pixels>>>,
     scroll_handle: VirtualListScrollHandle,
-    pub favorite_ids: Vec<String>,
+    pub favorite_ids: HashSet<String>,
     pub search: SearchEngine,
     pub query: String,
     pub is_theme_mode: bool,
+    pub is_scanning: bool,
     pub active_theme_name: String,
+    theme_swatches: HashMap<String, ThemeSwatch>,
     is_bang: bool,
     active_bang: Option<&'static Bang>,
     bang_item: Option<Item>,
@@ -39,7 +50,7 @@ impl EventEmitter<ActivateItemEvent> for LauncherList {}
 impl EventEmitter<FallbackWebSearchEvent> for LauncherList {}
 
 impl LauncherList {
-    pub fn new(items: Vec<Item>) -> Self {
+    pub fn new(items: Arc<Vec<Item>>) -> Self {
         let filtered = (0..items.len()).collect::<Vec<usize>>();
         let selected_index = if filtered.is_empty() { None } else { Some(0) };
         let item_sizes = Self::build_sizes(filtered.len());
@@ -51,11 +62,13 @@ impl LauncherList {
             item_sizes,
             selected_index,
             scroll_handle: VirtualListScrollHandle::new(),
-            favorite_ids: Vec::new(),
+            favorite_ids: HashSet::new(),
             search,
             query: String::new(),
             is_theme_mode: false,
+            is_scanning: false,
             active_theme_name: String::new(),
+            theme_swatches: HashMap::new(),
             is_bang: false,
             active_bang: None,
             bang_item: None,
@@ -67,8 +80,72 @@ impl LauncherList {
         Rc::new(vec![size(px(200.), px(LIST_ROW_HEIGHT)); len])
     }
 
+    fn ensure_sizes(&mut self, len: usize) {
+        if self.item_sizes.len() != len {
+            self.item_sizes = Self::build_sizes(len);
+        }
+    }
+
+    pub fn set_items(&mut self, items: Arc<Vec<Item>>, query: &str, cx: &mut Context<Self>) {
+        self.items = items;
+        self.search.clear();
+        self.search.add(&self.items);
+        self.update_filtered(query, cx);
+    }
+
+    pub fn reset_selection(&mut self, cx: &mut Context<Self>) {
+        let next = if self.visible_len() == 0 {
+            None
+        } else {
+            Some(0)
+        };
+        if self.selected_index != next {
+            self.selected_index = next;
+            self.scroll_to_selected();
+            cx.notify();
+        }
+    }
+
+    pub fn ensure_theme_swatches(&mut self, cx: &App) {
+        if !self.theme_swatches.is_empty() {
+            return;
+        }
+        let fallback = ThemeSwatch {
+            bg: cx.theme().background,
+            primary: cx.theme().primary,
+            fg: cx.theme().foreground,
+            is_dark: cx.theme().mode == ThemeMode::Dark,
+        };
+        let registry = ThemeRegistry::global(cx).themes();
+        self.theme_swatches.reserve(registry.len());
+        for (name, cfg) in registry {
+            let swatch = ThemeSwatch {
+                bg: cfg
+                    .colors
+                    .background
+                    .as_deref()
+                    .and_then(parse_hex_color)
+                    .unwrap_or(fallback.bg),
+                primary: cfg
+                    .colors
+                    .primary
+                    .as_deref()
+                    .and_then(parse_hex_color)
+                    .unwrap_or(fallback.primary),
+                fg: cfg
+                    .colors
+                    .foreground
+                    .as_deref()
+                    .and_then(parse_hex_color)
+                    .unwrap_or(fallback.fg),
+                is_dark: cfg.mode == ThemeMode::Dark,
+            };
+            self.theme_swatches.insert(name.to_string(), swatch);
+        }
+    }
+
     pub fn is_favorite(&self, item: &Item) -> bool {
-        self.favorite_ids.iter().any(|id| id == &item.id)
+        self.favorite_ids.contains(&item.id)
     }
 
     pub fn active_bang(&self) -> Option<&'static Bang> {
@@ -98,7 +175,7 @@ impl LauncherList {
                 });
                 self.filtered.clear();
                 self.selected_index = Some(0);
-                self.item_sizes = Self::build_sizes(1);
+                self.ensure_sizes(1);
                 cx.notify();
                 return;
             }
@@ -111,7 +188,7 @@ impl LauncherList {
                     self.filtered.clear();
                     self.bang_hints = hints;
                     self.selected_index = Some(0);
-                    self.item_sizes = Self::build_sizes(self.bang_hints.len());
+                    self.ensure_sizes(self.bang_hints.len());
                     self.scroll_to_selected();
                     cx.notify();
                     return;
@@ -119,13 +196,13 @@ impl LauncherList {
             }
         }
 
-        self.search.search(input);
-
-        self.filtered = if self.query.is_empty() {
-            (0..self.items.len()).collect()
+        self.filtered.clear();
+        if self.query.is_empty() {
+            self.filtered.extend(0..self.items.len());
         } else {
-            self.search.results()
-        };
+            self.search.search(input);
+            self.filtered.extend_from_slice(self.search.results_slice());
+        }
 
         self.is_bang = false;
         self.bang_item = None;
@@ -136,7 +213,7 @@ impl LauncherList {
             Some(0)
         };
 
-        self.item_sizes = Self::build_sizes(self.filtered.len());
+        self.ensure_sizes(self.filtered.len());
         self.scroll_to_selected();
         cx.notify();
     }
@@ -206,15 +283,6 @@ impl LauncherList {
         }
     }
 
-    /// Batch-update icon paths after background icon extraction completes.
-    pub fn apply_icons(&mut self, icons: &[(String, Option<PathBuf>)]) {
-        for (id, icon_path) in icons {
-            if let Some(item) = self.items.iter_mut().find(|i| i.id == *id) {
-                item.icon_path = icon_path.clone();
-            }
-        }
-    }
-
     fn section_title(&self) -> &'static str {
         if self.is_theme_mode {
             "THEMES"
@@ -273,41 +341,16 @@ fn parse_hex_color(raw: &str) -> Option<Hsla> {
     Some(rgba(packed).into())
 }
 
-fn theme_swatch_info(theme_name: &str, cx: &App) -> (Hsla, Hsla, Hsla, bool) {
-    let fallback = (
-        cx.theme().background,
-        cx.theme().primary,
-        cx.theme().foreground,
-        cx.theme().mode == ThemeMode::Dark,
-    );
-    let Some(cfg) = ThemeRegistry::global(cx)
-        .themes()
-        .get(&SharedString::from(theme_name.to_string()))
-    else {
-        return fallback;
-    };
-
-    let bg = cfg
-        .colors
-        .background
-        .as_deref()
-        .and_then(parse_hex_color)
-        .unwrap_or(fallback.0);
-    let primary = cfg
-        .colors
-        .primary
-        .as_deref()
-        .and_then(parse_hex_color)
-        .unwrap_or(fallback.1);
-    let fg = cfg
-        .colors
-        .foreground
-        .as_deref()
-        .and_then(parse_hex_color)
-        .unwrap_or(fallback.2);
-    let is_dark = cfg.mode == ThemeMode::Dark;
-
-    (bg, primary, fg, is_dark)
+fn theme_swatch_for(list: &LauncherList, theme_name: &str, cx: &App) -> ThemeSwatch {
+    if let Some(swatch) = list.theme_swatches.get(theme_name) {
+        return *swatch;
+    }
+    ThemeSwatch {
+        bg: cx.theme().background,
+        primary: cx.theme().primary,
+        fg: cx.theme().foreground,
+        is_dark: cx.theme().mode == ThemeMode::Dark,
+    }
 }
 
 fn bang_icon_name(prefix: &str) -> IconName {
@@ -338,6 +381,7 @@ impl Render for LauncherList {
         if count == 0 {
             let query = self.query.clone();
             let is_theme_mode = self.is_theme_mode;
+            let is_scanning = self.is_scanning;
 
             return v_flex()
                 .flex_1()
@@ -370,7 +414,11 @@ impl Render for LauncherList {
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(fg)
                                 .child(if query.is_empty() {
-                                    "Nothing here yet".to_string()
+                                    if is_scanning {
+                                        "Scanning applications…".to_string()
+                                    } else {
+                                        "Nothing here yet".to_string()
+                                    }
                                 } else {
                                     format!("No results for \"{query}\"")
                                 }),
@@ -479,7 +527,7 @@ impl Render for LauncherList {
                                         if let Some(bang) = view.visible_bang_hint(ix) {
                                             return Some(
                                                 h_flex()
-                                                    .id(SharedString::from(format!("bang-hint-{ix}")))
+                                                    .id(("bang-hint", ix))
                                                     .group(group_name)
                                                     .relative()
                                                     .w_full()
@@ -599,13 +647,13 @@ impl Render for LauncherList {
                                             !view.is_theme_mode && item.kind == Kind::App;
 
                                         let (icon_el, kind_badge) = if is_theme_item {
-                                            let (s_bg, s_primary, s_fg, is_dark) =
-                                                theme_swatch_info(&item.name, cx);
+                                            let swatch_info =
+                                                theme_swatch_for(view, &item.name, cx);
                                             let swatch = h_flex()
                                                 .w(px(28.))
                                                 .h(px(22.))
                                                 .rounded(px(6.))
-                                                .bg(s_bg)
+                                                .bg(swatch_info.bg)
                                                 .border_1()
                                                 .border_color(border)
                                                 .items_center()
@@ -616,16 +664,16 @@ impl Render for LauncherList {
                                                     div()
                                                         .size(px(7.))
                                                         .rounded_full()
-                                                        .bg(s_primary),
+                                                        .bg(swatch_info.primary),
                                                 )
                                                 .child(
                                                     div()
                                                         .size(px(7.))
                                                         .rounded_full()
-                                                        .bg(s_fg),
+                                                        .bg(swatch_info.fg),
                                                 )
                                                 .into_any_element();
-                                            (swatch, if is_dark { "Dark" } else { "Light" })
+                                            (swatch, if swatch_info.is_dark { "Dark" } else { "Light" })
                                         } else if item.kind == Kind::Search {
                                             let prefix = view
                                                 .active_bang
@@ -675,7 +723,6 @@ impl Render for LauncherList {
                                             let app_icon = item
                                                 .icon_path
                                                 .as_ref()
-                                                .filter(|path| path.exists())
                                                 .map(|path| {
                                                     div()
                                                         .size(px(28.))
@@ -712,7 +759,7 @@ impl Render for LauncherList {
 
                                         Some(
                                             h_flex()
-                                                .id(SharedString::from(format!("item-{ix}")))
+                                                .id(("item", ix))
                                                 .group(group_name.clone())
                                                 .relative()
                                                 .w_full()
@@ -811,9 +858,7 @@ impl Render for LauncherList {
                                                                         is_fav || is_selected;
                                                                     this.child(
                                                                         div()
-                                                                            .id(SharedString::from(
-                                                                                format!("pin-{ix}"),
-                                                                            ))
+                                                                            .id(("pin", ix))
                                                                             .size(px(24.))
                                                                             .rounded(px(6.))
                                                                             .flex()

@@ -1,5 +1,6 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
+    ffi::OsStr,
     hash::{Hash, Hasher},
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
@@ -8,7 +9,9 @@ use std::{
 use crate::{
     consts::APPS_FOLDER_PREFIX,
     utils::{ComGuard, get_load_path},
-    windows_icons::extract_icon,
+    windows_icons::{
+        cached_icon_filenames, extract_icon_into_with_com, icon_cache_filename, icons_cache_dir,
+    },
 };
 use popmax_core::{Item, Kind, RunCommand, ScanEntry};
 use rayon::prelude::*;
@@ -88,20 +91,44 @@ fn start_menu_dirs() -> [String; 2] {
     ]
 }
 
-/// Walk the Start Menu trees and collect `.lnk` paths.
+/// Walk the Start Menu trees and collect `.lnk` paths together with their
+/// combined fingerprint in a single pass.
 ///
-/// Enumeration only — no shortcut is opened here, so this stays cheap enough to
-/// run on every startup as part of cache validation.
-fn collect_lnk_paths(dirs: &[String]) -> Vec<PathBuf> {
+/// On Windows, `WalkDir` populates `entry.metadata()` directly from
+/// `FindFirstFileW`/`FindNextFileW`'s `WIN32_FIND_DATAW`, avoiding a second
+/// per-file `stat` syscall pass and avoiding waking rayon on cache hits.
+fn collect_lnk_paths_and_fingerprint(dirs: &[String]) -> (Vec<PathBuf>, u64) {
     let mut paths = Vec::new();
+    let mut stamps = Vec::new();
     for dir in dirs {
         for entry in walkdir::WalkDir::new(dir).into_iter().flatten() {
             if entry.file_type().is_file() && entry.path().extension().is_some_and(|e| e == "lnk") {
-                paths.push(entry.path().to_path_buf());
+                if let Ok(meta) = entry.metadata()
+                    && let Ok(modified) = meta.modified()
+                    && let Ok(dur) = modified.duration_since(UNIX_EPOCH)
+                {
+                    stamps.push((dur.as_nanos() as u64, meta.len()));
+                }
+                paths.push(entry.into_path());
             }
         }
     }
-    paths
+    (paths, hash_stamps(&stamps))
+}
+
+#[cfg(test)]
+fn collect_lnk_paths(dirs: &[String]) -> Vec<PathBuf> {
+    collect_lnk_paths_and_fingerprint(dirs).0
+}
+
+fn hash_stamps(stamps: &[(u64, u64)]) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    stamps.len().hash(&mut h);
+    for &(mtime, len) in stamps {
+        mtime.hash(&mut h);
+        len.hash(&mut h);
+    }
+    h.finish()
 }
 
 /// Parse a single `.lnk` into a [`ScannedApp`], or `None` if it isn't launchable.
@@ -180,11 +207,7 @@ fn appx_fingerprint() -> u64 {
     reg_roots_fingerprint(&appx_keys())
 }
 
-/// Fingerprint of the Start Menu trees.
-///
-/// Combines the count of discovered `.lnk` files with each file's mtime and
-/// length, so an install, uninstall, or shortcut edit all change the value.
-/// The per-file stats are the expensive part, so they run in parallel.
+#[cfg(test)]
 fn lnk_fingerprint(paths: &[PathBuf]) -> u64 {
     let stamps: Vec<(u64, u64)> = paths
         .par_iter()
@@ -200,19 +223,38 @@ fn lnk_fingerprint(paths: &[PathBuf]) -> u64 {
         })
         .collect();
 
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    stamps.len().hash(&mut h);
-    for (mtime, len) in stamps {
-        mtime.hash(&mut h);
-        len.hash(&mut h);
-    }
-    h.finish()
+    hash_stamps(&stamps)
 }
 
 #[derive(Serialize, Deserialize)]
 struct ScanCache {
+    #[serde(default)]
+    version: u32,
     fingerprint: u64,
     entries: Vec<ScanEntry>,
+}
+
+/// Fast startup path: read the persisted `scan_cache.json` without walking the
+/// Start Menu or registry, and pre-populate `icon_path` for any icons already
+/// present in the on-disk icon cache (via a single `read_dir`).
+pub fn load_cached_apps_with_icons() -> Option<Vec<ScanEntry>> {
+    let path = cache_path()?;
+    let bytes = std::fs::read(path).ok()?;
+    let mut cache: ScanCache = serde_json::from_slice(&bytes).ok()?;
+    if cache.version != SCAN_CACHE_VERSION {
+        return None;
+    }
+
+    if let Some((icons_dir, cached_files)) = cached_icon_filenames() {
+        for entry in &mut cache.entries {
+            let filename = icon_cache_filename(&entry.icon_location, entry.icon_index);
+            if cached_files.contains(OsStr::new(&filename)) {
+                entry.item.icon_path = Some(icons_dir.join(filename));
+            }
+        }
+    }
+
+    Some(cache.entries)
 }
 
 /// Return a previously computed scan when nothing it depends on has changed.
@@ -231,6 +273,7 @@ fn store_cached_scan(path: &Path, fingerprint: u64, entries: &[ScanEntry]) {
         return;
     }
     let Ok(cache) = serde_json::to_vec(&ScanCache {
+        version: SCAN_CACHE_VERSION,
         fingerprint,
         entries: entries.to_vec(),
     }) else {
@@ -253,9 +296,9 @@ fn store_cached_scan(path: &Path, fingerprint: u64, entries: &[ScanEntry]) {
 ///  3. The fingerprint is checked first, so an unchanged system never pays for
 ///     parsing at all.
 pub fn scan_apps_fast() -> Vec<ScanEntry> {
-    let lnk_paths = collect_lnk_paths(&start_menu_dirs());
+    let (lnk_paths, lnk_fp) = collect_lnk_paths_and_fingerprint(&start_menu_dirs());
 
-    let fingerprint = scan_fingerprint(&lnk_paths);
+    let fingerprint = scan_fingerprint_from_lnk(lnk_fp);
 
     if let Some(path) = cache_path()
         && let Some(entries) = load_cached_scan(&path, fingerprint)
@@ -272,10 +315,10 @@ pub fn scan_apps_fast() -> Vec<ScanEntry> {
 
 /// Fingerprint of everything a scan depends on: cache schema version, Start Menu
 /// `.lnk` files, Uninstall registry roots, and Appx/MSIX package roots.
-fn scan_fingerprint(lnk_paths: &[PathBuf]) -> u64 {
+fn scan_fingerprint_from_lnk(lnk_fp: u64) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     SCAN_CACHE_VERSION.hash(&mut h);
-    lnk_fingerprint(lnk_paths).hash(&mut h);
+    lnk_fp.hash(&mut h);
     registry_fingerprint().hash(&mut h);
     appx_fingerprint().hash(&mut h);
     h.finish()
@@ -287,10 +330,21 @@ fn scan_uncached(lnk_paths: &[PathBuf]) -> Vec<ScanEntry> {
     let mut dedup = HashSet::new();
     let mut result = Vec::new();
 
-    // 1. Start Menu .lnk files — parsed in parallel; `collect` keeps results in
-    //    path order so the list is stable regardless of thread scheduling.
-    let scanned: Vec<ScannedApp> = lnk_paths.par_iter().filter_map(|p| parse_lnk(p)).collect();
-    for app in scanned {
+    // Run Start Menu `.lnk` parsing and COM `shell:AppsFolder` enumeration
+    // concurrently, then merge in deterministic priority order so Start Menu
+    // shortcuts keep their existing IDs.
+    let (scanned_lnks, apps_folder_raw) = rayon::join(
+        || {
+            lnk_paths
+                .par_iter()
+                .filter_map(|p| parse_lnk(p))
+                .collect::<Vec<ScannedApp>>()
+        },
+        enumerate_apps_folder,
+    );
+
+    // 1. Start Menu .lnk files — `collect` preserves path order.
+    for app in scanned_lnks {
         dedup.insert(app.name.to_lowercase());
         result.push(ScanEntry {
             item: Item {
@@ -312,7 +366,7 @@ fn scan_uncached(lnk_paths: &[PathBuf]) -> Vec<ScanEntry> {
     //    ChatGPT, Snipping Tool, Calculator, Settings) and built-in shell apps.
     //    Runs before Uninstall registry keys so packaged apps aren't shadowed by
     //    noisy registry heuristics, while Start Menu `.lnk` keeps existing IDs.
-    result.extend(scan_apps_folder(&mut dedup));
+    result.extend(apps_folder_entries_from_raw(apps_folder_raw, &mut dedup));
 
     // 3. Registry Uninstall keys — dedup by name against Start Menu & AppsFolder
     result.extend(scan_registry_apps(&mut dedup));
@@ -363,7 +417,7 @@ fn shell_item_display_name(item: &IShellItem, sigdn: SIGDN) -> Option<String> {
 
 /// Enumerate `FOLDERID_AppsFolder` (`shell:AppsFolder`) to discover packaged
 /// MSIX / UWP apps and built-in Windows shell apps.
-fn scan_apps_folder(dedup: &mut HashSet<String>) -> Vec<ScanEntry> {
+fn enumerate_apps_folder() -> Vec<(String, String)> {
     let _com = ComGuard::init();
 
     let Ok(apps_folder): windows::core::Result<IShellItem> =
@@ -405,12 +459,14 @@ fn scan_apps_folder(dedup: &mut HashSet<String>) -> Vec<ScanEntry> {
     }
 
     // Keep ordering deterministic regardless of shell enumeration order.
-    discovered.sort_by(|a, b| {
-        a.0.to_lowercase()
-            .cmp(&b.0.to_lowercase())
-            .then_with(|| a.1.cmp(&b.1))
-    });
+    discovered.sort_by_cached_key(|(name, aumid)| (name.to_lowercase(), aumid.clone()));
+    discovered
+}
 
+fn apps_folder_entries_from_raw(
+    discovered: Vec<(String, String)>,
+    dedup: &mut HashSet<String>,
+) -> Vec<ScanEntry> {
     let mut results = Vec::new();
     for (name, aumid) in discovered {
         if !dedup.insert(name.to_lowercase()) {
@@ -436,15 +492,68 @@ fn scan_apps_folder(dedup: &mut HashSet<String>) -> Vec<ScanEntry> {
     results
 }
 
+#[cfg(test)]
+fn scan_apps_folder(dedup: &mut HashSet<String>) -> Vec<ScanEntry> {
+    apps_folder_entries_from_raw(enumerate_apps_folder(), dedup)
+}
+
 /// Extract icons for all entries in parallel using rayon.
-/// Returns a vector of `(item_id, cached_icon_path)` pairs.
-/// Entries whose icon could not be extracted return `None`.
+///
+/// Checks the icon cache directory once (`read_dir`) to resolve already-cached
+/// icons without per-file `stat` calls, deduplicates missing targets so no two
+/// threads race on the same PNG file, and initializes COM once per rayon worker.
 pub fn extract_icons_batch(entries: &[ScanEntry]) -> Vec<(String, Option<PathBuf>)> {
+    let Some((icons_dir, cached_files)) = cached_icon_filenames() else {
+        return entries
+            .iter()
+            .map(|entry| (entry.item.id.clone(), None))
+            .collect();
+    };
+
+    let mut filenames = Vec::with_capacity(entries.len());
+    let mut missing: HashMap<String, (&Path, i32)> = HashMap::new();
+
+    for entry in entries {
+        let filename = icon_cache_filename(&entry.icon_location, entry.icon_index);
+        if !cached_files.contains(OsStr::new(&filename)) {
+            missing
+                .entry(filename.clone())
+                .or_insert((entry.icon_location.as_path(), entry.icon_index));
+        }
+        filenames.push(filename);
+    }
+
+    let newly_extracted: HashMap<String, PathBuf> = if missing.is_empty() {
+        HashMap::new()
+    } else {
+        if let Some(dir) = icons_cache_dir() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let work: Vec<(String, &Path, i32)> = missing
+            .into_iter()
+            .map(|(filename, (loc, idx))| (filename, loc, idx))
+            .collect();
+
+        work.par_iter()
+            .map_init(ComGuard::init, |_com, (filename, loc, idx)| {
+                let cache_path = icons_dir.join(filename);
+                extract_icon_into_with_com(loc, *idx, &cache_path)
+                    .map(|path| (filename.clone(), path))
+            })
+            .flatten()
+            .collect()
+    };
+
     entries
-        .par_iter()
-        .map(|entry| {
-            let icon_path = extract_icon(&entry.icon_location, entry.icon_index);
-            (entry.item.id.clone(), icon_path)
+        .iter()
+        .zip(filenames)
+        .map(|(entry, filename)| {
+            let path = if cached_files.contains(OsStr::new(&filename)) {
+                Some(icons_dir.join(filename))
+            } else {
+                newly_extracted.get(&filename).cloned()
+            };
+            (entry.item.id.clone(), path)
         })
         .collect()
 }
@@ -526,12 +635,20 @@ fn scan_uninstall_key(key: &RegKey, results: &mut Vec<ScanEntry>, dedup: &mut Ha
             continue;
         }
 
+        // Skip apps already discovered from Start Menu or `shell:AppsFolder`
+        // BEFORE probing `InstallLocation` on disk.
+        let lower = display_name.to_lowercase();
+        if dedup.contains(&lower) {
+            continue;
+        }
+
         // ---- resolve launch target ----
         let display_icon_val: Result<String, _> = subkey.get_value("DisplayIcon");
+        let parsed_display_icon = display_icon_val.as_deref().ok().map(parse_display_icon);
         let install_loc_val: Result<String, _> = subkey.get_value("InstallLocation");
 
         let launch_target = resolve_launch_target(
-            display_icon_val.as_deref().ok(),
+            parsed_display_icon.as_ref().map(|(p, _)| p.as_path()),
             install_loc_val.as_deref().ok(),
             &display_name,
         );
@@ -540,18 +657,11 @@ fn scan_uninstall_key(key: &RegKey, results: &mut Vec<ScanEntry>, dedup: &mut Ha
             continue; // nothing we can launch
         };
 
-        // ---- dedup by display name ----
-        let lower = display_name.to_lowercase();
-        if !dedup.insert(lower) {
-            continue;
-        }
+        dedup.insert(lower);
 
         // ---- icon source ----
-        let (icon_location, icon_index) = display_icon_val
-            .as_deref()
-            .ok()
-            .map(|v| parse_display_icon(v))
-            .unwrap_or_else(|| (PathBuf::from(&launch_target), 0));
+        let (icon_location, icon_index) =
+            parsed_display_icon.unwrap_or_else(|| (PathBuf::from(&launch_target), 0));
 
         let id = make_registry_id(
             display_icon_val.as_deref().unwrap_or(""),
@@ -577,20 +687,18 @@ fn scan_uninstall_key(key: &RegKey, results: &mut Vec<ScanEntry>, dedup: &mut Ha
 }
 
 fn resolve_launch_target(
-    display_icon: Option<&str>,
+    display_icon_path: Option<&Path>,
     install_location: Option<&str>,
     name: &str,
 ) -> Option<String> {
     // 1. DisplayIcon that points to an .exe
-    if let Some(icon) = display_icon {
-        let (path, _) = parse_display_icon(icon);
-        if path
+    if let Some(path) = display_icon_path
+        && path
             .extension()
             .and_then(|e| e.to_str())
-            .map_or(false, |e| e.eq_ignore_ascii_case("exe"))
-        {
-            return path.to_str().map(|s| s.to_string());
-        }
+            .is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+    {
+        return path.to_str().map(|s| s.to_string());
     }
 
     // 2. InstallLocation – probe for a matching .exe

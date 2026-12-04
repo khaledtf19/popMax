@@ -20,7 +20,14 @@ impl Fav {
     }
 
     fn load_favorites() -> Vec<Item> {
-        platform().load_favorites()
+        let mut favorites = platform().load_favorites();
+        #[cfg(not(target_family = "wasm"))]
+        for item in &mut favorites {
+            if item.icon_path.as_ref().is_some_and(|path| !path.exists()) {
+                item.icon_path = None;
+            }
+        }
+        favorites
     }
 
     pub fn save_favorites_to_disk(&self) {
@@ -49,6 +56,15 @@ impl Fav {
         cx.notify();
     }
 }
+
+const FAV_GROUP_NAMES: [&str; 6] = [
+    "fav-tile-0",
+    "fav-tile-1",
+    "fav-tile-2",
+    "fav-tile-3",
+    "fav-tile-4",
+    "fav-tile-5",
+];
 
 fn item_monogram(name: &str) -> String {
     name.chars()
@@ -83,11 +99,14 @@ impl Render for Fav {
                     .iter()
                     .enumerate()
                     .map(|(ix, item)| {
-                        let group_name = SharedString::from(format!("fav-tile-{ix}"));
+                        let group_name = FAV_GROUP_NAMES
+                            .get(ix)
+                            .copied()
+                            .map(SharedString::from)
+                            .unwrap_or_else(|| SharedString::from(format!("fav-tile-{ix}")));
                         let icon = item
                             .icon_path
                             .as_ref()
-                            .filter(|path| path.exists())
                             .map(|path| {
                                 img(path.clone())
                                     .size(px(16.))
@@ -117,7 +136,7 @@ impl Render for Fav {
                         let remove_id = item_clone.id.clone();
 
                         h_flex()
-                            .id(SharedString::from(format!("fav-item-{ix}")))
+                            .id(("fav-item", ix))
                             .group(group_name.clone())
                             .relative()
                             .flex_1()
@@ -137,20 +156,36 @@ impl Render for Fav {
                             })
                             .cursor_pointer()
                             .overflow_hidden()
-                            .on_click(cx.listener(move |_this, _, _window, _cx| {
-                                let launched = if item_clone.kind == Kind::Search {
-                                    platform().open_url(&item_clone.id).map_err(|err| {
-                                        eprintln!("Failed to open URL: {}", err);
-                                    })
-                                } else if let Some(command) = &item_clone.running_command {
-                                    platform().launch(command).map_err(|err| {
-                                        eprintln!("Failed to spawn command: {}", err);
-                                    })
-                                } else {
-                                    return;
-                                };
-                                if launched.is_ok() {
+                            .on_click(cx.listener(move |_this, _, _window, cx| {
+                                if item_clone.kind == Kind::Search {
+                                    let url = item_clone.id.clone();
                                     platform().hide_window();
+                                    #[cfg(not(target_family = "wasm"))]
+                                    cx.background_executor()
+                                        .spawn(async move {
+                                            if let Err(err) = platform().open_url(&url) {
+                                                eprintln!("Failed to open URL: {}", err);
+                                            }
+                                        })
+                                        .detach();
+                                    #[cfg(target_family = "wasm")]
+                                    if let Err(err) = platform().open_url(&url) {
+                                        eprintln!("Failed to open URL: {}", err);
+                                    }
+                                } else if let Some(command) = item_clone.running_command.clone() {
+                                    platform().hide_window();
+                                    #[cfg(not(target_family = "wasm"))]
+                                    cx.background_executor()
+                                        .spawn(async move {
+                                            if let Err(err) = platform().launch(&command) {
+                                                eprintln!("Failed to spawn command: {}", err);
+                                            }
+                                        })
+                                        .detach();
+                                    #[cfg(target_family = "wasm")]
+                                    if let Err(err) = platform().launch(&command) {
+                                        eprintln!("Failed to spawn command: {}", err);
+                                    }
                                 }
                             }))
                             .child(icon)
@@ -183,7 +218,7 @@ impl Render for Fav {
                             )
                             .child(
                                 div()
-                                    .id(SharedString::from(format!("remove-fav-{ix}")))
+                                    .id(("remove-fav", ix))
                                     .absolute()
                                     .right(px(5.))
                                     .size(px(18.))

@@ -1263,15 +1263,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "crossbeam-channel"
-version = "0.5.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82b8f8f868b36967f9606790d1903570de9ceaf870a7bf9fbbd3016d636a2cb2"
-dependencies = [
- "crossbeam-utils",
-]
-
-[[package]]
 name = "crossbeam-deque"
 version = "0.8.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4195,17 +4186,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nucleo"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5262af4c94921c2646c5ac6ff7900c2af9cbb08dc26a797e18130a7019c039d4"
-dependencies = [
- "nucleo-matcher",
- "parking_lot",
- "rayon",
-]
-
-[[package]]
 name = "nucleo-matcher"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5084,7 +5064,7 @@ dependencies = [
 name = "popmax-core"
 version = "0.2.0"
 dependencies = [
- "nucleo",
+ "nucleo-matcher",
  "serde",
  "serde_json",
  "urlencoding",
@@ -5103,7 +5083,7 @@ name = "popmax-platform-windows"
 version = "0.2.0"
 dependencies = [
  "anyhow",
- "crossbeam-channel",
+ "async-channel",
  "image",
  "lnk",
  "popmax-core",
@@ -5121,7 +5101,7 @@ dependencies = [
 name = "popmax-ui"
 version = "0.2.0"
 dependencies = [
- "crossbeam-channel",
+ "async-channel",
  "gpui-kit",
  "popmax-core",
 ]

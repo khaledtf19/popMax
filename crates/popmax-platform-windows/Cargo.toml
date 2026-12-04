@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 popmax-core = { path = "../popmax-core" }
 anyhow = "1.0"
-crossbeam-channel = "0.5"
+async-channel = "2"
 image = "0.25"
 lnk = "0.6"
 rayon = "1.12.0"

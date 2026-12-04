@@ -9,7 +9,7 @@ pub mod load_themes;
 
 mod consts;
 
-use crossbeam_channel::Receiver;
+use async_channel::Receiver;
 use gpui_kit::component::Root;
 use gpui_kit::*;
 use popmax_core::HotkeyEvent;
