@@ -16,12 +16,22 @@ use popmax_core::{
     config::AppConfig,
     ports::{AppLauncher, AppSource, AssetLocator, SettingsStore, StartupService, TrayService},
 };
-use widestring::u16cstr;
+use widestring::{U16CString, u16cstr};
 use windows::{
     Win32::{
         Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE},
-        System::Threading::CreateMutexW,
-        UI::WindowsAndMessaging::{FindWindowW, SW_HIDE, SW_SHOW, SetForegroundWindow, ShowWindow},
+        System::{
+            Com::{CLSCTX_ALL, CoCreateInstance},
+            Threading::CreateMutexW,
+        },
+        UI::{
+            Shell::{
+                AO_NONE, ApplicationActivationManager, IApplicationActivationManager, ShellExecuteW,
+            },
+            WindowsAndMessaging::{
+                FindWindowW, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
+            },
+        },
     },
     core::PCWSTR,
 };
@@ -41,6 +51,9 @@ impl AppSource for WindowsPlatform {
 
 impl AppLauncher for WindowsPlatform {
     fn launch(&self, command: &RunCommand) -> Result<(), String> {
+        if let Some(aumid) = command.command.strip_prefix(consts::APPS_FOLDER_PREFIX) {
+            return launch_apps_folder_app(aumid);
+        }
         std::process::Command::new(&command.command)
             .args(&command.args)
             .spawn()
@@ -111,6 +124,48 @@ impl StartupService for WindowsPlatform {
 
     fn toggle(&self) -> Option<bool> {
         autostart::toggle_startup()
+    }
+}
+
+fn launch_apps_folder_app(aumid: &str) -> Result<(), String> {
+    let _com = utils::ComGuard::init();
+
+    // Native COM activation works directly for packaged MSIX / UWP apps without
+    // spawning explorer.exe.
+    if let Ok(aumid_wide) = U16CString::from_str(aumid)
+        && let Ok(mgr) = unsafe {
+            CoCreateInstance::<_, IApplicationActivationManager>(
+                &ApplicationActivationManager,
+                None,
+                CLSCTX_ALL,
+            )
+        }
+        && unsafe { mgr.ActivateApplication(PCWSTR(aumid_wide.as_ptr()), None, AO_NONE) }.is_ok()
+    {
+        return Ok(());
+    }
+
+    // Fallback for built-in shell items that aren't activatable via
+    // IApplicationActivationManager (e.g. Control Panel, File Explorer, Run).
+    let target = format!("{}{}", consts::APPS_FOLDER_PREFIX, aumid);
+    let target_wide = U16CString::from_str(&target).map_err(|err| err.to_string())?;
+    let result = unsafe {
+        ShellExecuteW(
+            None,
+            PCWSTR(u16cstr!("open").as_ptr()),
+            PCWSTR(target_wide.as_ptr()),
+            None,
+            None,
+            SW_SHOWNORMAL,
+        )
+    };
+    if (result.0 as isize) > 32 {
+        Ok(())
+    } else {
+        Err(format!(
+            "ShellExecuteW failed for {target} (code {})",
+            result.0 as isize
+        ))
     }
 }
 

@@ -1,3 +1,4 @@
+use crate::{consts::APPS_FOLDER_PREFIX, utils::ComGuard};
 use image::RgbaImage;
 use std::{
     collections::hash_map::DefaultHasher,
@@ -7,19 +8,19 @@ use std::{
 };
 use widestring::U16CString;
 use windows::Win32::{
-    Foundation::HWND,
-    Graphics::Gdi::{BITMAPINFO, CreateCompatibleDC, DeleteDC, DeleteObject, SelectObject},
-    UI::WindowsAndMessaging::{DI_NORMAL, DrawIconEx},
-};
-use windows::Win32::{
-    Graphics::Gdi::CreateDIBSection,
-    UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON},
-};
-use windows::Win32::{
+    Foundation::{HWND, SIZE},
     Graphics::Gdi::{
-        BI_RGB, BITMAP, BITMAPINFOHEADER, DIB_RGB_COLORS, GetDC, GetObjectW, ReleaseDC,
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection,
+        DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, GetObjectW, HBITMAP, ReleaseDC,
+        SelectObject,
     },
-    UI::Shell::ExtractIconExW,
+    UI::{
+        Shell::{
+            ExtractIconExW, IShellItemImageFactory, SHCreateItemFromParsingName,
+            SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY,
+        },
+        WindowsAndMessaging::{DI_NORMAL, DestroyIcon, DrawIconEx, GetIconInfo, HICON},
+    },
 };
 use windows::core::PCWSTR;
 
@@ -234,9 +235,132 @@ fn icon_cache_path(path: &Path, index: i32) -> Option<PathBuf> {
             .join(filename),
     )
 }
+fn hbitmap_to_rgba(hbitmap: HBITMAP) -> Result<RgbaImage, String> {
+    struct BitmapGuard(HBITMAP);
+    impl Drop for BitmapGuard {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = DeleteObject(self.0);
+            }
+        }
+    }
+    let _bitmap_guard = BitmapGuard(hbitmap);
+
+    unsafe {
+        let mut bitmap = BITMAP::default();
+        if GetObjectW(
+            hbitmap,
+            std::mem::size_of::<BITMAP>() as i32,
+            Some(&mut bitmap as *mut _ as _),
+        ) == 0
+        {
+            return Err("GetObjectW failed".into());
+        }
+
+        let width = bitmap.bmWidth;
+        let height = bitmap.bmHeight.abs();
+        if width <= 0 || height <= 0 {
+            return Err("Invalid bitmap dimensions".into());
+        }
+
+        let mut bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: width,
+                biHeight: -height, // top-down
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+
+        let screen = GetDC(HWND::default());
+        struct DcGuard(HWND, windows::Win32::Graphics::Gdi::HDC);
+        impl Drop for DcGuard {
+            fn drop(&mut self) {
+                unsafe {
+                    let _ = ReleaseDC(self.0, self.1);
+                }
+            }
+        }
+        let _screen_guard = DcGuard(HWND::default(), screen);
+
+        let mut buf = vec![0u8; (width * height * 4) as usize];
+        let lines = GetDIBits(
+            screen,
+            hbitmap,
+            0,
+            height as u32,
+            Some(buf.as_mut_ptr() as *mut _),
+            &mut bmi,
+            DIB_RGB_COLORS,
+        );
+        if lines == 0 {
+            return Err("GetDIBits failed".into());
+        }
+
+        bgra_to_rgba_in_place(&mut buf);
+
+        RgbaImage::from_vec(width as u32, height as u32, buf)
+            .ok_or_else(|| "Failed to create image".to_string())
+    }
+}
+
+/// Convert a 32-bit BGRA buffer into straight RGBA (un-premultiplying when the
+/// buffer uses premultiplied alpha, or setting opaque alpha if the channel is
+/// unused).
+fn bgra_to_rgba_in_place(buf: &mut [u8]) {
+    let has_alpha = buf.chunks_exact(4).any(|p| p[3] != 0);
+    let is_premultiplied = has_alpha
+        && buf
+            .chunks_exact(4)
+            .all(|p| p[0] <= p[3] && p[1] <= p[3] && p[2] <= p[3]);
+
+    for pixel in buf.chunks_exact_mut(4) {
+        pixel.swap(0, 2);
+        if !has_alpha {
+            pixel[3] = 255;
+        } else if is_premultiplied && pixel[3] > 0 && pixel[3] < 255 {
+            let a = pixel[3] as u32;
+            for channel in &mut pixel[..3] {
+                *channel = ((*channel as u32 * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+}
+
+fn extract_shell_item_image(shell_path: &str) -> Option<RgbaImage> {
+    let _com = ComGuard::init();
+    let wide = U16CString::from_str(shell_path).ok()?;
+
+    let factory: IShellItemImageFactory =
+        unsafe { SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None).ok()? };
+
+    let size = SIZE { cx: 64, cy: 64 };
+    let hbitmap = unsafe {
+        factory
+            .GetImage(size, SIIGBF_BIGGERSIZEOK | SIIGBF_ICONONLY)
+            .or_else(|_| factory.GetImage(size, SIIGBF_BIGGERSIZEOK))
+            .ok()?
+    };
+
+    hbitmap_to_rgba(hbitmap).ok()
+}
+
 pub fn extract_icon(path: &Path, index: i32) -> Option<PathBuf> {
     let cache_path = icon_cache_path(path, index)?;
     if cache_path.exists() {
+        return Some(cache_path);
+    }
+
+    if let Some(shell_path) = path.to_str().filter(|s| s.starts_with(APPS_FOLDER_PREFIX)) {
+        let img = extract_shell_item_image(shell_path)?;
+        if let Some(parent) = cache_path.parent() {
+            fs::create_dir_all(parent).ok()?;
+        }
+        img.save(&cache_path).ok()?;
         return Some(cache_path);
     }
 
@@ -249,4 +373,70 @@ pub fn extract_icon(path: &Path, index: i32) -> Option<PathBuf> {
     icon.save(&cache_path).ok()?;
 
     Some(cache_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bgra_to_rgba_unpremultiplies_premultiplied_pixels() {
+        // 50% alpha (128): premultiplied BGRA (0, 64, 128, 128) -> straight RGBA (~255, ~128, 0, 128)
+        let mut buf = [0u8, 64, 128, 128];
+        bgra_to_rgba_in_place(&mut buf);
+        assert_eq!(buf[0], 255);
+        assert_eq!(buf[1], 128);
+        assert_eq!(buf[2], 0);
+        assert_eq!(buf[3], 128);
+    }
+
+    #[test]
+    fn bgra_to_rgba_preserves_straight_alpha_pixels() {
+        // Channel exceeds alpha -> straight alpha; only B/R swap should happen.
+        let mut buf = [10u8, 20, 200, 100];
+        bgra_to_rgba_in_place(&mut buf);
+        assert_eq!(buf, [200, 20, 10, 100]);
+    }
+
+    #[test]
+    fn bgra_to_rgba_sets_opaque_alpha_when_channel_is_zero() {
+        let mut buf = [10u8, 20, 30, 0, 40, 50, 60, 0];
+        bgra_to_rgba_in_place(&mut buf);
+        assert_eq!(buf, [30, 20, 10, 255, 60, 50, 40, 255]);
+    }
+
+    #[test]
+    fn extract_icon_extracts_and_caches_apps_folder_icon() {
+        let entries = crate::scanner::scan_apps_fast();
+        let packaged: Vec<_> = entries
+            .into_iter()
+            .filter(|e| {
+                e.icon_location
+                    .to_string_lossy()
+                    .starts_with(APPS_FOLDER_PREFIX)
+            })
+            .take(8)
+            .collect();
+        if packaged.is_empty() {
+            eprintln!("skipping: no AppsFolder entries discovered");
+            return;
+        }
+
+        let results = crate::scanner::extract_icons_batch(&packaged);
+        assert_eq!(results.len(), packaged.len());
+
+        let extracted_count = results
+            .iter()
+            .filter_map(|(_, path)| path.as_ref())
+            .inspect(|cached| {
+                assert!(cached.exists());
+                let img = image::open(cached).expect("cached icon should be a valid PNG");
+                assert!(img.width() > 0 && img.height() > 0);
+            })
+            .count();
+        assert!(
+            extracted_count > 0,
+            "expected Shell icon extraction to succeed for at least one AppsFolder app"
+        );
+    }
 }

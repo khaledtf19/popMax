@@ -4,8 +4,8 @@ Windows implementation of the ports defined in `popmax-core`.
 
 Contains the code that cannot run in a browser or on other platforms:
 
-- Start Menu `.lnk` discovery and registry app scanning
-- Win32 icon extraction and caching
+- Start Menu `.lnk`, `shell:AppsFolder` (MSIX/UWP/built-in apps), and registry app scanning
+- Win32 and Shell (`IShellItemImageFactory`) icon extraction and caching
 - global hotkey (`Alt+Space`) registration
 - system tray icon and menu
 - login-item ("Run" key) management
