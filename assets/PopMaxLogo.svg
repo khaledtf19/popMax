@@ -1,120 +1,163 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
   <defs>
-    <!-- Obsidian Tokyo Night Tile -->
-    <linearGradient id="bg" x1="80" y1="24" x2="432" y2="488" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#262c48" />
-      <stop offset="46%" stop-color="#171a2b" />
-      <stop offset="100%" stop-color="#0d0f1a" />
-    </linearGradient>
-
-    <!-- Smooth Top Atmospheric Sheen -->
-    <linearGradient id="topSheen" x1="256" y1="24" x2="256" y2="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#a9c5ff" stop-opacity="0.14" />
-      <stop offset="100%" stop-color="#a9c5ff" stop-opacity="0" />
-    </linearGradient>
-
-    <!-- Ambient Top-Right Launch Glow -->
-    <radialGradient id="glowTopRight" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(382 126) rotate(135) scale(280)">
-      <stop offset="0%" stop-color="#7dcfff" stop-opacity="0.28" />
-      <stop offset="45%" stop-color="#7aa2f7" stop-opacity="0.11" />
-      <stop offset="100%" stop-color="#7aa2f7" stop-opacity="0" />
+    <!-- Subtle Tokyo Night CRT Phosphor Bloom -->
+    <radialGradient id="crtPhosphor" cx="256" cy="296" r="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7dcfff" stop-opacity="0.16" />
+      <stop offset="55%" stop-color="#bb9af7" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#1a1b26" stop-opacity="0" />
     </radialGradient>
-
-    <!-- Ambient Bottom-Left Violet Depth -->
-    <radialGradient id="glowBottomLeft" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(132 418) rotate(-35) scale(220)">
-      <stop offset="0%" stop-color="#bb9af7" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="#bb9af7" stop-opacity="0" />
-    </radialGradient>
-
-    <!-- Subtle Metallic Rim -->
-    <linearGradient id="rim" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#c2d6ff" stop-opacity="0.44" />
-      <stop offset="28%" stop-color="#7aa2f7" stop-opacity="0.2" />
-      <stop offset="100%" stop-color="#7aa2f7" stop-opacity="0.08" />
-    </linearGradient>
-
-    <!-- Stem Gradient -->
-    <linearGradient id="stemGrad" x1="176" y1="270" x2="176" y2="394" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6b8bf0" />
-      <stop offset="100%" stop-color="#4e62d4" />
-    </linearGradient>
-
-    <!-- Soft Crease Shadow under Pop Bowl -->
-    <linearGradient id="stemCrease" x1="176" y1="308" x2="176" y2="348" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0b0d18" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="#0b0d18" stop-opacity="0" />
-    </linearGradient>
-
-    <!-- Pop Bowl Gradient -->
-    <linearGradient id="bowlGrad" x1="142" y1="128" x2="364" y2="316" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#b4f0ff" />
-      <stop offset="36%" stop-color="#7dcfff" />
-      <stop offset="76%" stop-color="#7aa2f7" />
-      <stop offset="100%" stop-color="#8b7cf6" />
-    </linearGradient>
-
-    <!-- Command Cursor Pill Gradient -->
-    <linearGradient id="cursorGrad" x1="244" y1="370" x2="360" y2="370" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#7aa2f7" />
-      <stop offset="100%" stop-color="#8de2ff" />
-    </linearGradient>
-
-    <!-- Pop Spark Gradient (Tokyo Night Gold) -->
-    <linearGradient id="sparkGrad" x1="354" y1="88" x2="412" y2="162" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#fff7d6" />
-      <stop offset="48%" stop-color="#f5cc7a" />
-      <stop offset="100%" stop-color="#e0af68" />
-    </linearGradient>
-
-    <!-- Floating Glyph Shadow -->
-    <filter id="glyphShadow" x="-16%" y="-16%" width="136%" height="140%">
-      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#060812" flood-opacity="0.6" />
-    </filter>
-
-    <!-- Subtle Spark Glow -->
-    <filter id="sparkGlow" x="-45%" y="-45%" width="190%" height="190%">
-      <feDropShadow dx="0" dy="0" stdDeviation="11" flood-color="#e0af68" flood-opacity="0.58" />
-    </filter>
-
-    <clipPath id="tileClip">
-      <rect x="24" y="24" width="464" height="464" rx="112" />
-    </clipPath>
   </defs>
 
-  <!-- App Icon Squircle Base -->
-  <g clip-path="url(#tileClip)">
-    <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#bg)" />
-    <rect x="24" y="24" width="464" height="240" fill="url(#topSheen)" />
-    <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#glowTopRight)" />
-    <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#glowBottomLeft)" />
+  <!-- 24x24 Pixel-Art CRT Prompt Terminal -->
+  <g shape-rendering="crispEdges">
+    <rect x="56" y="56" width="400" height="20" fill="#0a0b12" />
+    <rect x="36" y="76" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="76" width="20" height="20" fill="#7dcfff" />
+    <rect x="76" y="76" width="360" height="20" fill="#56618c" />
+    <rect x="436" y="76" width="20" height="20" fill="#333a56" />
+    <rect x="456" y="76" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="96" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="96" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="96" width="380" height="20" fill="#24283b" />
+    <rect x="456" y="96" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="116" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="116" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="116" width="20" height="20" fill="#24283b" />
+    <rect x="96" y="116" width="20" height="20" fill="#f7768e" />
+    <rect x="116" y="116" width="20" height="20" fill="#24283b" />
+    <rect x="136" y="116" width="20" height="20" fill="#e0af68" />
+    <rect x="156" y="116" width="20" height="20" fill="#24283b" />
+    <rect x="176" y="116" width="20" height="20" fill="#9ece6a" />
+    <rect x="196" y="116" width="120" height="20" fill="#24283b" />
+    <rect x="316" y="116" width="80" height="20" fill="#414868" />
+    <rect x="396" y="116" width="60" height="20" fill="#24283b" />
+    <rect x="456" y="116" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="136" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="136" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="136" width="380" height="20" fill="#24283b" />
+    <rect x="456" y="136" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="156" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="156" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="156" width="360" height="20" fill="#0a0b12" />
+    <rect x="436" y="156" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="156" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="176" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="176" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="176" width="360" height="20" fill="#0d0e17" />
+    <rect x="436" y="176" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="176" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="196" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="196" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="196" width="360" height="20" fill="#171928" />
+    <rect x="436" y="196" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="196" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="216" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="216" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="216" width="120" height="20" fill="#12131f" />
+    <rect x="196" y="216" width="80" height="20" fill="#e0f8ff" />
+    <rect x="276" y="216" width="20" height="20" fill="#7dcfff" />
+    <rect x="296" y="216" width="60" height="20" fill="#12131f" />
+    <rect x="356" y="216" width="40" height="20" fill="#fff3c4" />
+    <rect x="396" y="216" width="40" height="20" fill="#12131f" />
+    <rect x="436" y="216" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="216" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="236" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="236" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="236" width="20" height="20" fill="#171928" />
+    <rect x="96" y="236" width="40" height="20" fill="#f7768e" />
+    <rect x="136" y="236" width="60" height="20" fill="#171928" />
+    <rect x="196" y="236" width="100" height="20" fill="#7dcfff" />
+    <rect x="296" y="236" width="20" height="20" fill="#7aa2f7" />
+    <rect x="316" y="236" width="40" height="20" fill="#171928" />
+    <rect x="356" y="236" width="40" height="20" fill="#fff3c4" />
+    <rect x="396" y="236" width="40" height="20" fill="#171928" />
+    <rect x="436" y="236" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="236" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="256" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="256" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="256" width="40" height="20" fill="#12131f" />
+    <rect x="116" y="256" width="20" height="20" fill="#f7768e" />
+    <rect x="136" y="256" width="20" height="20" fill="#bb9af7" />
+    <rect x="156" y="256" width="40" height="20" fill="#12131f" />
+    <rect x="196" y="256" width="40" height="20" fill="#7dcfff" />
+    <rect x="236" y="256" width="40" height="20" fill="#12131f" />
+    <rect x="276" y="256" width="40" height="20" fill="#7aa2f7" />
+    <rect x="316" y="256" width="40" height="20" fill="#12131f" />
+    <rect x="356" y="256" width="40" height="20" fill="#e0af68" />
+    <rect x="396" y="256" width="40" height="20" fill="#12131f" />
+    <rect x="436" y="256" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="256" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="276" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="276" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="276" width="60" height="20" fill="#171928" />
+    <rect x="136" y="276" width="20" height="20" fill="#e0f8ff" />
+    <rect x="156" y="276" width="20" height="20" fill="#bb9af7" />
+    <rect x="176" y="276" width="20" height="20" fill="#171928" />
+    <rect x="196" y="276" width="40" height="20" fill="#7dcfff" />
+    <rect x="236" y="276" width="40" height="20" fill="#171928" />
+    <rect x="276" y="276" width="40" height="20" fill="#7aa2f7" />
+    <rect x="316" y="276" width="40" height="20" fill="#171928" />
+    <rect x="356" y="276" width="40" height="20" fill="#e0af68" />
+    <rect x="396" y="276" width="40" height="20" fill="#171928" />
+    <rect x="436" y="276" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="276" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="296" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="296" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="296" width="40" height="20" fill="#12131f" />
+    <rect x="116" y="296" width="40" height="20" fill="#bb9af7" />
+    <rect x="156" y="296" width="40" height="20" fill="#12131f" />
+    <rect x="196" y="296" width="120" height="20" fill="#7aa2f7" />
+    <rect x="316" y="296" width="40" height="20" fill="#12131f" />
+    <rect x="356" y="296" width="40" height="20" fill="#e0af68" />
+    <rect x="396" y="296" width="40" height="20" fill="#12131f" />
+    <rect x="436" y="296" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="296" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="316" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="316" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="316" width="20" height="20" fill="#171928" />
+    <rect x="96" y="316" width="40" height="20" fill="#bb9af7" />
+    <rect x="136" y="316" width="60" height="20" fill="#171928" />
+    <rect x="196" y="316" width="80" height="20" fill="#7aa2f7" />
+    <rect x="276" y="316" width="20" height="20" fill="#4c65c9" />
+    <rect x="296" y="316" width="140" height="20" fill="#171928" />
+    <rect x="436" y="316" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="316" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="336" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="336" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="336" width="120" height="20" fill="#12131f" />
+    <rect x="196" y="336" width="40" height="20" fill="#7aa2f7" />
+    <rect x="236" y="336" width="120" height="20" fill="#12131f" />
+    <rect x="356" y="336" width="40" height="20" fill="#ff9e64" />
+    <rect x="396" y="336" width="40" height="20" fill="#12131f" />
+    <rect x="436" y="336" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="336" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="356" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="356" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="356" width="120" height="20" fill="#171928" />
+    <rect x="196" y="356" width="40" height="20" fill="#4c65c9" />
+    <rect x="236" y="356" width="120" height="20" fill="#171928" />
+    <rect x="356" y="356" width="40" height="20" fill="#ff9e64" />
+    <rect x="396" y="356" width="40" height="20" fill="#171928" />
+    <rect x="436" y="356" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="356" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="376" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="376" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="376" width="360" height="20" fill="#12131f" />
+    <rect x="436" y="376" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="376" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="396" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="396" width="20" height="20" fill="#56618c" />
+    <rect x="76" y="396" width="360" height="20" fill="#171928" />
+    <rect x="436" y="396" width="20" height="20" fill="#24283b" />
+    <rect x="456" y="396" width="20" height="20" fill="#0a0b12" />
+    <rect x="36" y="416" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="416" width="340" height="20" fill="#24283b" />
+    <rect x="396" y="416" width="20" height="20" fill="#9ece6a" />
+    <rect x="416" y="416" width="40" height="20" fill="#24283b" />
+    <rect x="456" y="416" width="20" height="20" fill="#0a0b12" />
+    <rect x="56" y="436" width="400" height="20" fill="#0a0b12" />
   </g>
 
-  <!-- Crisp Tile Rim -->
-  <rect x="27" y="27" width="458" height="458" rx="109" stroke="url(#rim)" stroke-width="6" />
-
-  <!-- PopMax Geometric Mark -->
-  <g filter="url(#glyphShadow)">
-    <!-- Vertical P Stem (deep periwinkle layer) -->
-    <rect x="142" y="132" width="68" height="258" rx="28" fill="url(#stemGrad)" />
-    <rect x="142" y="306" width="68" height="44" fill="url(#stemCrease)" />
-
-    <!-- Floating Upper P Bowl (luminous cyan-blue pop layer with rounded counter) -->
-    <path
-      fill-rule="evenodd"
-      clip-rule="evenodd"
-      d="M 170 132 H 274 C 324.81 132 366 173.19 366 224 C 366 274.81 324.81 316 274 316 H 170 C 154.536 316 142 303.464 142 288 V 160 C 142 144.536 154.536 132 170 132 Z M 210 186 V 262 H 270 C 290.987 262 308 244.987 308 224 C 308 203.013 290.987 186 270 186 H 210 Z"
-      fill="url(#bowlGrad)"
-    />
-
-    <!-- Command Prompt / Launcher Cursor Bar in bottom-right pocket -->
-    <rect x="244" y="349" width="116" height="41" rx="20.5" fill="url(#cursorGrad)" />
-  </g>
-
-  <!-- Golden 4-Point Pop Spark (upper-right) -->
-  <g filter="url(#sparkGlow)">
-    <path
-      d="M 382 86 C 385.5 112 395 121.5 421 125 C 395 128.5 385.5 138 382 164 C 378.5 138 369 128.5 343 125 C 369 121.5 378.5 112 382 86 Z"
-      fill="url(#sparkGrad)"
-    />
-  </g>
+  <!-- Phosphor Glow Overlay Inside Screen Bounds -->
+  <rect x="76" y="176" width="360" height="240" fill="url(#crtPhosphor)" />
 </svg>
